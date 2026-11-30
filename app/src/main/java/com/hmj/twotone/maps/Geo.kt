@@ -114,28 +114,39 @@ object Geo {
         return sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy))
     }
 
-    /** The phone's position: a recent fix if there is one, otherwise a fresh one (up to 20 s). */
+    /** Whether location is switched on in the phone's settings. */
+    fun locationOn(ctx: Context): Boolean =
+        LocationManagerCompat.isLocationEnabled(ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager)
+
+    /**
+     * The phone's position: a recent fix if there is one, otherwise the first fix from any
+     * source (GPS, network, fused). A cold GPS start can take a minute or two, so this waits.
+     */
     @SuppressLint("MissingPermission")
-    suspend fun here(ctx: Context): LatLng? {
+    suspend fun here(ctx: Context, waitMs: Long = 120_000L): LatLng? {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val last = lm.getProviders(true)
             .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (e: SecurityException) { null } }
             .maxByOrNull { it.time }
         if (last != null && System.currentTimeMillis() - last.time < 120_000L) return LatLng(last.latitude, last.longitude)
-        val provider = when {
-            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-            lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-            else -> null
-        }
-        val fresh: Location? = if (provider == null) null else withTimeoutOrNull(20_000L) {
+        val providers = lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }
+        val fresh: Location? = if (providers.isEmpty()) null else withTimeoutOrNull(waitMs) {
             suspendCancellableCoroutine<Location?> { cont ->
-                val cancel = android.os.CancellationSignal()
-                cont.invokeOnCancellation { cancel.cancel() }
-                try {
-                    LocationManagerCompat.getCurrentLocation(lm, provider, cancel, androidx.core.content.ContextCompat.getMainExecutor(ctx)) { loc: Location? ->
-                        if (cont.isActive) cont.resume(loc)
+                val listener = object : android.location.LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        try { lm.removeUpdates(this) } catch (e: Exception) { }
+                        if (cont.isActive) cont.resume(location)
                     }
-                } catch (e: SecurityException) { if (cont.isActive) cont.resume(null) }
+                    @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {}
+                }
+                cont.invokeOnCancellation { try { lm.removeUpdates(listener) } catch (e: Exception) { } }
+                var asked = 0
+                providers.forEach { p ->
+                    try { lm.requestLocationUpdates(p, 1000L, 0f, listener, android.os.Looper.getMainLooper()); asked++ } catch (e: Exception) { }
+                }
+                if (asked == 0 && cont.isActive) cont.resume(null)
             }
         }
         val use = fresh ?: last

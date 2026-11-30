@@ -35,6 +35,7 @@ class MapHandle {
     internal var routeOuter: Polyline? = null
     internal var routeInner: Polyline? = null
     internal var meDot: FixedPixelCircle? = null
+    internal var meCore: FixedPixelCircle? = null
     internal var target: FixedPixelCircle? = null
     internal var shownRoute: List<LatLng>? = null
     /** Whether the map has moved to you yet (done once, when the first position comes in). */
@@ -80,7 +81,7 @@ private fun fitZoom(px: Int, tile: Int, lonSpan: Double, latA: Double, latB: Dou
 @SuppressLint("ClickableViewAccessibility")
 @Composable
 fun OfflineMap(
-    file: File,
+    openMap: () -> MapFile,
     focus: LatLng?,
     route: List<LatLng>,
     target: LatLng?,
@@ -104,7 +105,7 @@ fun OfflineMap(
             val cache = AndroidUtil.createTileCache(
                 c, "twotone-map", mv.model.displayModel.tileSize, 1f, mv.model.frameBufferModel.overdrawFactor
             )
-            val layer = TileRendererLayer(cache, MapFile(file), mv.model.mapViewPosition, AndroidGraphicFactory.INSTANCE)
+            val layer = TileRendererLayer(cache, openMap(), mv.model.mapViewPosition, AndroidGraphicFactory.INSTANCE)
             layer.setXmlRenderTheme(StreamRenderTheme("", c.assets.open("twotone-map.xml")))
             mv.layerManager.layers.add(layer)
 
@@ -122,13 +123,15 @@ fun OfflineMap(
                 )
             }
             target?.let {
-                val t = FixedPixelCircle(LatLong(it.lat, it.lon), 14f, paint(BLACK, 0f, Style.FILL), paint(WHITE, 4f, Style.STROKE))
+                val t = FixedPixelCircle(LatLong(it.lat, it.lon), 13f, paint(BLACK, 0f, Style.FILL), paint(WHITE, 3f, Style.STROKE))
                 mv.layerManager.layers.add(t); handle.target = t
             }
             val start = me ?: focus ?: target ?: route.firstOrNull() ?: LatLng(52.09, 5.12)
-            val dot = FixedPixelCircle(LatLong(start.lat, start.lon), 12f, paint(WHITE, 0f, Style.FILL), paint(BLACK, 6f, Style.STROKE))
-            if (me != null) mv.layerManager.layers.add(dot)
-            handle.meDot = dot
+            // You: a ring with a dot in the middle. The place you're going: a solid disc.
+            val dot = FixedPixelCircle(LatLong(start.lat, start.lon), 16f, paint(WHITE, 0f, Style.FILL), paint(BLACK, 5f, Style.STROKE))
+            val core = FixedPixelCircle(LatLong(start.lat, start.lon), 6f, paint(BLACK, 0f, Style.FILL), null)
+            if (me != null) { mv.layerManager.layers.add(dot); mv.layerManager.layers.add(core) }
+            handle.meDot = dot; handle.meCore = core
 
             // Where to look first: the chosen point, else the whole route, else you.
             val centre = focus ?: if (route.size > 1) null else (me ?: target ?: start)
@@ -158,10 +161,11 @@ fun OfflineMap(
         },
         update = { mv ->
             // Follow your position, and a new route after planning again.
-            val dot = handle.meDot
-            if (me != null && dot != null) {
-                if (!mv.layerManager.layers.contains(dot)) mv.layerManager.layers.add(dot)
-                dot.setLatLong(LatLong(me.lat, me.lon)); dot.requestRedraw()
+            val dot = handle.meDot; val core = handle.meCore
+            if (me != null && dot != null && core != null) {
+                if (!mv.layerManager.layers.contains(dot)) { mv.layerManager.layers.add(dot); mv.layerManager.layers.add(core) }
+                dot.setLatLong(LatLong(me.lat, me.lon)); core.setLatLong(LatLong(me.lat, me.lon))
+                dot.requestRedraw(); core.requestRedraw()
                 // Opened before the phone knew where it was: go there once it does.
                 if (!handle.foundMe) { handle.foundMe = true; handle.focusOn(me, 16) }
             }
