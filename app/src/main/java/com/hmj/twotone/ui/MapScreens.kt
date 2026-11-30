@@ -599,10 +599,18 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
         if (gate.granted && finding) try { lm.registerGnssStatusCallback(cb, android.os.Handler(Looper.getMainLooper())) } catch (e: Exception) { }
         onDispose { try { lm.unregisterGnssStatusCallback(cb) } catch (e: Exception) { } }
     }
-    // Place you straight away from nearby Wi-Fi, while the GPS warms up.
+    // Place you straight away: the last position any app had (HERE WeGo too), then nearby
+    // Wi-Fi, while the GPS warms up.
     LaunchedEffect(gate.granted) {
         if (gate.granted && me == null && Geo.locationOn(ctx)) {
-            withContext(Dispatchers.IO) { com.hmj.twotone.maps.NetLocate.locate(ctx) }?.let { if (located == null) located = it.first }
+            Geo.lastKnown(ctx)?.let { l ->
+                if (located == null) {
+                    located = LatLng(l.latitude, l.longitude)
+                    val mins = (System.currentTimeMillis() - l.time) / 60_000
+                    if (mins >= 2) note = "last known position, " + (if (mins < 120) "$mins min ago" else "${mins / 60} h ago") + " · tap ◎ to update"
+                }
+            }
+            withContext(Dispatchers.IO) { com.hmj.twotone.maps.NetLocate.locate(ctx) }?.let { located = it.first; note = null }
         }
     }
     fun locate() {
@@ -616,7 +624,7 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
             val h = Geo.here(ctx)
             finding = false
             if (h != null) { located = h; handle.focusOn(h); note = null }
-            else note = "no fix · ${com.hmj.twotone.maps.NetLocate.lastInfo} · gps ${sats.first}/${sats.second}"
+            else note = "no fix · ${Geo.sources(ctx)} · satellites ${sats.first}/${sats.second} · ${com.hmj.twotone.maps.NetLocate.lastInfo}"
         }
     }
 
@@ -652,7 +660,8 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
                     Spacer(Modifier.height(16.dp))
                     MapButton(MapIcon.LOCATE) { locate() }
                 }
-                (if (finding) "finding you · GPS sees ${sats.second} satellites, using ${sats.first}" else note)?.let {
+                (if (finding) "finding you · ${Geo.sources(ctx)} · satellites ${sats.first}/${sats.second}" +
+                    com.hmj.twotone.maps.NetLocate.lastInfo.let { if (it.isBlank()) "" else " · $it" } else note)?.let {
                     Box(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 10.dp, end = 80.dp).background(Color.Black)
                         .press {
                             if (settingsNote) try {

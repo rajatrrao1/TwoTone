@@ -27,6 +27,7 @@ object NetLocate {
     /** Returns a position and its accuracy in metres, or null. Call off the main thread. */
     @SuppressLint("MissingPermission")
     fun locate(ctx: Context): Pair<LatLng, Double>? {
+        lastInfo = "checking wi-fi"
         val body = JSONObject()
         val wifi = JSONArray()
         try {

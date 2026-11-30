@@ -5,6 +5,7 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationManager
 import androidx.core.location.LocationManagerCompat
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -118,43 +119,64 @@ object Geo {
     fun locationOn(ctx: Context): Boolean =
         LocationManagerCompat.isLocationEnabled(ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager)
 
-    /**
-     * The phone's position: a recent fix if there is one, otherwise the first fix from any
-     * source: nearby Wi-Fi and masts first (quick), then GPS, network or fused. A cold GPS
-     * start can take a minute or two indoors, so this waits for it if nothing else answers.
-     */
+    /** Which location sources the phone has switched on, in words: "gps on · network off". */
+    fun sources(ctx: Context): String {
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        fun on(p: String) = try { lm.isProviderEnabled(p) } catch (e: Exception) { false }
+        val all = lm.allProviders
+        return listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, "fused")
+            .filter { it in all }
+            .joinToString(" · ") { "$it ${if (on(it)) "on" else "off"}" }
+            .ifBlank { "no location sources" }
+    }
+
+    /** The newest position any app got (HERE WeGo included), however old; null if none. */
     @SuppressLint("MissingPermission")
+    fun lastKnown(ctx: Context): Location? {
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        return lm.allProviders
+            .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } }
+            .maxByOrNull { it.time }
+    }
+
+    /** The first fix from any source, including fixes other apps ask for (the passive source). */
+    @SuppressLint("MissingPermission")
+    private suspend fun firstFix(lm: LocationManager): Location? = suspendCancellableCoroutine { cont ->
+        val listener = object : android.location.LocationListener {
+            override fun onLocationChanged(location: Location) {
+                try { lm.removeUpdates(this) } catch (e: Exception) { }
+                if (cont.isActive) cont.resume(location)
+            }
+            @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+        }
+        cont.invokeOnCancellation { try { lm.removeUpdates(listener) } catch (e: Exception) { } }
+        var asked = 0
+        lm.allProviders.forEach { p ->
+            try { lm.requestLocationUpdates(p, 1000L, 0f, listener, android.os.Looper.getMainLooper()); asked++ } catch (e: Exception) { }
+        }
+        if (asked == 0 && cont.isActive) cont.resume(null)
+    }
+
+    /**
+     * The phone's position: a fix from the last two minutes if there is one, otherwise
+     * whichever answers first: nearby Wi-Fi and masts (a second or two), or GPS (a cold
+     * start can take minutes indoors). Falls back to the last known position.
+     */
     suspend fun here(ctx: Context, waitMs: Long = 120_000L): LatLng? {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val last = lm.getProviders(true)
-            .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (e: SecurityException) { null } }
-            .maxByOrNull { it.time }
+        val last = lastKnown(ctx)
         if (last != null && System.currentTimeMillis() - last.time < 120_000L) return LatLng(last.latitude, last.longitude)
-        // Wi-Fi and masts answer in a second or two; use that unless the GPS is quicker.
-        val quick = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NetLocate.locate(ctx) }
-        if (quick != null) return quick.first
-        val providers = lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }
-        val fresh: Location? = if (providers.isEmpty()) null else withTimeoutOrNull(waitMs) {
-            suspendCancellableCoroutine<Location?> { cont ->
-                val listener = object : android.location.LocationListener {
-                    override fun onLocationChanged(location: Location) {
-                        try { lm.removeUpdates(this) } catch (e: Exception) { }
-                        if (cont.isActive) cont.resume(location)
-                    }
-                    @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
-                    override fun onProviderEnabled(provider: String) {}
-                    override fun onProviderDisabled(provider: String) {}
-                }
-                cont.invokeOnCancellation { try { lm.removeUpdates(listener) } catch (e: Exception) { } }
-                var asked = 0
-                providers.forEach { p ->
-                    try { lm.requestLocationUpdates(p, 1000L, 0f, listener, android.os.Looper.getMainLooper()); asked++ } catch (e: Exception) { }
-                }
-                if (asked == 0 && cont.isActive) cont.resume(null)
-            }
+        val found = kotlinx.coroutines.coroutineScope {
+            val result = kotlinx.coroutines.CompletableDeferred<LatLng?>()
+            val net = launch(kotlinx.coroutines.Dispatchers.IO) { NetLocate.locate(ctx)?.let { result.complete(it.first) } }
+            val gps = launch { firstFix(lm)?.let { result.complete(LatLng(it.latitude, it.longitude)) } }
+            val r = withTimeoutOrNull(waitMs) { result.await() }
+            net.cancel(); gps.cancel()
+            r
         }
-        val use = fresh ?: last
-        return use?.let { LatLng(it.latitude, it.longitude) }
+        return found ?: last?.let { LatLng(it.latitude, it.longitude) }
     }
 }
 
