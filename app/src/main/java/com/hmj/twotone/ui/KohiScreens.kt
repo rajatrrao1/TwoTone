@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kohi.Advice
+import app.kohi.Bean as KohiModel
 import app.kohi.Methods
 import app.kohi.Taste
 import com.hmj.twotone.coffee.Cup
@@ -113,7 +114,7 @@ fun KohiScreen(onBack: () -> Unit, onUnlinked: () -> Unit) {
     if (bean != null) {
         BackHandler { openId = null }
         val model = bean.model
-        val today = app.kohi.Bean.today()
+        val today = KohiModel.today()
         val actions = mutableListOf<@Composable () -> Unit>()
         if (!bean.finished) actions.add { ListRow("+ log a brew with these", bold = true, trailing = "") { logFor = bean.id; logging = true } }
         if (model != null) {

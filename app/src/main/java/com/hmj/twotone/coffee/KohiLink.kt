@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import app.kohi.Bean as KohiModel
+import app.kohi.Brew as KohiBrew
 import android.provider.DocumentsContract
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,7 +23,7 @@ data class KohiBean(
     /** Brews logged in the Coffee app (with the direct link: every brew of these beans). */
     val ownBrews: List<DailyBrew> = emptyList(),
     /** The bean as the Coffee app itself reads it (same code as Coffee): recipe, brews, bag. */
-    val model: app.kohi.Bean? = null
+    val model: KohiModel? = null
 )
 
 /**
@@ -88,7 +90,7 @@ object KohiLink {
     }
 
     /** Saves a brew in Coffee (a new one, or the one with the same id). Off the main thread. */
-    fun putBrew(ctx: Context, beanId: String, brew: app.kohi.Brew) {
+    fun putBrew(ctx: Context, beanId: String, brew: KohiBrew) {
         call(ctx, "putBrew", Bundle().apply { putString("beanId", beanId); putString("json", brew.toJson().toString()) })
     }
 
@@ -274,7 +276,7 @@ object KohiLink {
             updated = o.optLong("updated", o.optLong("added", 0L)),
             recipe = recipe,
             ownBrews = own,
-            model = try { app.kohi.Bean.fromJson(o) } catch (e: Exception) { null }
+            model = try { KohiModel.fromJson(o) } catch (e: Exception) { null }
         )
     }
 
