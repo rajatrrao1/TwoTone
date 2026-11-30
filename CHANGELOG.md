@@ -1,5 +1,12 @@
 # Changes
 
+## 1.10
+- Maps taken out again: on the Kompakt the position wasn't reliable enough. Its map file
+  and cache are deleted on the first start, to free the space. (HERE WeGo or another maps
+  app can be set as a section instead.)
+- If something goes wrong in the background, Two Tone keeps the error instead of
+  restarting the home screen.
+
 ## 1.9
 - Maps (new section; add it from settings › sections). Made for E-ink and the Netherlands:
   - An offline map of the whole country, drawn in black and white on the phone: bike paths

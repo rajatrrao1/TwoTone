@@ -15,8 +15,7 @@ enum class Section(val id: String, val label: String) {
     CLOCK("clock", "clock"),
     BOOKS("books", "books"),
     NEWS("news", "news"),
-    TRAINS("trains", "trains"),
-    MAPS("maps", "maps");
+    TRAINS("trains", "trains");
 
     /** How this section is stored in the home list. */
     val key: String get() = "sec:$id"

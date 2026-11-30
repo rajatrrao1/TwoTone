@@ -11,7 +11,7 @@ Personal, non-commercial.
 - **Own status bar** (optional): time in the middle, notifications on the left, chosen
   icons on the right. Tap the bell for your notifications, the rest for the status page.
 - **Sections**, each replaceable by any installed app (Settings > sections):
-  phone, music, notes, calendar, weather, coffee, clock, books, news, trains, maps.
+  phone, music, notes, calendar, weather, coffee, clock, books, news, trains.
   - **music:** click wheel with sound and vibration, playlists, find, album pages with
     dithered covers, scrubbing, repeat, sleep timer, Bluetooth and lock-screen controls,
     picks up where you left off.
@@ -24,11 +24,6 @@ Personal, non-commercial.
     find; remind me (makes a calendar event); anything shared to Two Tone can become a note.
   - **weather:** a pixel street that shows the weather, wind, a line about rain, the
     next hours, and the week with range bars.
-  - **maps:** an offline black-and-white map of the Netherlands (download it once), Dutch
-    address search, directions by bike, on foot, by car and by ov, knooppunten along bike
-    routes, and turn-by-turn buzzing with the screen off. Routes and timetables come from
-    [Transitous](https://transitous.org/sources/) (free for non-commercial, open-source
-    apps), addresses from PDOK, map data © OpenStreetMap contributors.
   - **phone, calendar, coffee** as before.
 - **Apps:** search, an A–Z index, rename and hide.
 - **Search everything:** swipe down on the home list.

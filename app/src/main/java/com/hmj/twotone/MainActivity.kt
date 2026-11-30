@@ -131,14 +131,6 @@ sealed interface Page {
     data object Timer : Page
     data object Focus : Page
     data object Trains : Page
-    data object Maps : Page
-    data class MapSearch(val forFrom: Boolean) : Page
-    data object MapPlace : Page
-    data object MapRoute : Page
-    data object MapTrip : Page
-    data object MapGuide : Page
-    data object MapView : Page
-    data object MapSetup : Page
     data object AddStation : Page
     data object NsKey : Page
     data object PlanTrip : Page
@@ -244,6 +236,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashLog.install(this)
+        removeOldMaps()
         prefs = Prefs(this)
         // Draw edge to edge, and hide Android's status bar before the first frame,
         // so the page never changes size afterwards.
@@ -438,50 +431,6 @@ class MainActivity : ComponentActivity() {
                 onTrips = { push(Page.TripResults) }
             )
 
-            Page.Maps -> com.hmj.twotone.ui.MapsScreen(
-                onSearch = { push(Page.MapSearch(false)) },
-                onPlace = { com.hmj.twotone.ui.MapDraft.place = it; push(Page.MapPlace) },
-                onMap = { com.hmj.twotone.ui.MapDraft.route = null; com.hmj.twotone.ui.MapDraft.focus = null; push(Page.MapView) },
-                onSetup = { push(Page.MapSetup) },
-                onGuide = { push(Page.MapGuide) },
-                onBack = ::pop
-            )
-
-            is Page.MapSearch -> com.hmj.twotone.ui.MapSearchScreen(
-                forFrom = page.forFrom,
-                onPick = { p ->
-                    if (page.forFrom) { com.hmj.twotone.ui.MapDraft.from = p; pop() }
-                    else if (p != null) { com.hmj.twotone.ui.MapDraft.place = p; pop(); push(Page.MapPlace) }
-                },
-                onBack = ::pop
-            )
-
-            Page.MapPlace -> com.hmj.twotone.ui.MapPlaceScreen(
-                onRoute = { com.hmj.twotone.ui.MapDraft.mode = it; push(Page.MapRoute) },
-                onMap = { push(Page.MapView) },
-                onBack = ::pop
-            )
-
-            Page.MapRoute -> com.hmj.twotone.ui.MapRouteScreen(
-                onPickFrom = { push(Page.MapSearch(true)) },
-                onTransitTrip = { push(Page.MapTrip) },
-                onGuide = { push(Page.MapGuide) },
-                onMap = { push(Page.MapView) },
-                onBack = ::pop
-            )
-
-            Page.MapTrip -> com.hmj.twotone.ui.MapTransitTripScreen(onGuide = { push(Page.MapGuide) }, onMap = { push(Page.MapView) }, onBack = ::pop)
-
-            Page.MapGuide -> com.hmj.twotone.ui.MapGuideScreen(onMap = { push(Page.MapView) }, onBack = ::pop)
-
-            Page.MapView -> com.hmj.twotone.ui.MapViewScreen(
-                onPlace = { com.hmj.twotone.ui.MapDraft.place = it; push(Page.MapPlace) },
-                onSetup = { push(Page.MapSetup) },
-                onSearch = { push(Page.MapSearch(false)) },
-                onBack = ::pop
-            )
-
-            Page.MapSetup -> com.hmj.twotone.ui.MapSetupScreen(onBack = ::pop)
 
             Page.PlanTrip -> com.hmj.twotone.ui.PlanTripScreen(
                 onPickFrom = { push(Page.PickTripStation("from")) },
@@ -695,7 +644,6 @@ class MainActivity : ComponentActivity() {
                 Section.BOOKS -> Page.Books
                 Section.NEWS -> Page.News
                 Section.TRAINS -> Page.Trains
-                Section.MAPS -> Page.Maps
             }
         )
     }
@@ -793,6 +741,21 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) { com.hmj.twotone.backup.Backup.dailyIfDue(this@MainActivity) }
     }
 
+    /** Maps was taken out: free the space its map file (up to 850 MB) and cache used. */
+    private fun removeOldMaps() {
+        val sp = getSharedPreferences("twotone_maps", MODE_PRIVATE)
+        if (sp.getBoolean("removed", false)) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { java.io.File(getExternalFilesDir(null), "maps").deleteRecursively() }
+            runCatching { cacheDir.listFiles()?.filter { it.name.contains("twotone-map") }?.forEach { it.deleteRecursively() } }
+            // A map moved to the SD card or another folder
+            sp.getString("mapUri", null)?.let { u ->
+                runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, Uri.parse(u)) }
+            }
+            sp.edit().clear().putBoolean("removed", true).apply()
+        }
+    }
+
     /** Pressing the home button always lands on the home page. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -803,14 +766,6 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         when {
             intent == null -> Unit
-            // The directions notification
-            intent.getBooleanExtra("openGuide", false) -> { goHome(); push(Page.Maps); push(Page.MapGuide) }
-            // Another app showing a place ("geo:52.37,4.89?q=…")
-            intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "geo" -> {
-                val place = com.hmj.twotone.maps.GeoLink.parse(intent.data!!)
-                goHome(); push(Page.Maps)
-                if (place != null) { com.hmj.twotone.ui.MapDraft.place = place; push(Page.MapPlace) } else push(Page.MapSearch(false))
-            }
             intent.action == ACTION_OPEN_MUSIC -> { goHome(); push(Page.Music) }
             intent.action == ACTION_OPEN_CLOCK -> { goHome(); push(Page.Clock) }
             // "Share → Two Tone" from a browser: read the page as text
