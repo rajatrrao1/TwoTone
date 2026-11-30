@@ -39,12 +39,7 @@
     <!-- railways -->
     <!-- railways: one quiet grey line each (stations have dozens of tracks) -->
     <rule e="way" k="railway" v="rail|light_rail|subway" zoom-min="10">
-        <rule e="way" k="service" v="~" >
-            <line stroke="#8C8C8C" stroke-width="0.35" />
-        </rule>
-        <rule e="way" k="service" v="*" zoom-min="15">
-            <line stroke="#B4B4B4" stroke-width="0.2" />
-        </rule>
+        <line stroke="#8C8C8C" stroke-width="0.3" />
     </rule>
     <rule e="way" k="railway" v="tram" zoom-min="15">
         <line stroke="#8C8C8C" stroke-width="0.15" />
@@ -109,29 +104,29 @@
 
     <!-- street names -->
     <rule e="way" k="highway" v="motorway|trunk|primary|secondary|tertiary" zoom-min="14">
-        <pathText font-family="monospace" k="name" font-style="bold" font-size="12" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
+        <pathText k="name" font-style="bold" font-size="12" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
     </rule>
     <rule e="way" k="highway" v="residential|unclassified|living_street|road|pedestrian|cycleway" zoom-min="16">
-        <pathText font-family="monospace" k="name" font-size="11" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
+        <pathText k="name" font-size="11" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
     </rule>
     <rule e="way" k="waterway" v="river|canal" zoom-min="14">
-        <pathText font-family="monospace" k="name" font-style="italic" font-size="11" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
+        <pathText k="name" font-style="italic" font-size="11" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
     </rule>
 
     <!-- cycle and walking junctions (knooppunten) -->
     <rule e="node" k="rcn_ref" v="*" zoom-min="13">
         <circle r="9" fill="#FFFFFF" stroke="#000000" stroke-width="1.5" />
-        <caption font-family="monospace" k="rcn_ref" position="center" font-style="bold" font-size="11" fill="#000000" />
+        <caption k="rcn_ref" position="center" font-style="bold" font-size="11" fill="#000000" />
     </rule>
     <rule e="node" k="rwn_ref" v="*" zoom-min="15">
         <circle r="8" fill="#000000" />
-        <caption font-family="monospace" k="rwn_ref" position="center" font-style="bold" font-size="10" fill="#FFFFFF" />
+        <caption k="rwn_ref" position="center" font-style="bold" font-size="10" fill="#FFFFFF" />
     </rule>
 
     <!-- stations and stops -->
     <rule e="node" k="railway" v="station|halt" zoom-min="11">
         <circle r="5" fill="#000000" />
-        <caption font-family="monospace" k="name" dy="-14" font-style="bold" font-size="13" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
+        <caption k="name" dy="-14" font-style="bold" font-size="13" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
     </rule>
     <rule e="node" k="railway|public_transport" v="tram_stop|stop_position" zoom-min="17">
         <circle r="3" fill="#FFFFFF" stroke="#000000" stroke-width="1" />
@@ -142,21 +137,21 @@
 
     <!-- places -->
     <rule e="node" k="place" v="city">
-        <caption font-family="monospace" k="name" font-style="bold" font-size="20" fill="#000000" stroke="#FFFFFF" stroke-width="4" />
+        <caption k="name" font-style="bold" font-size="20" fill="#000000" stroke="#FFFFFF" stroke-width="4" />
     </rule>
     <rule e="node" k="place" v="town" zoom-min="9">
-        <caption font-family="monospace" k="name" font-style="bold" font-size="16" fill="#000000" stroke="#FFFFFF" stroke-width="4" />
+        <caption k="name" font-style="bold" font-size="16" fill="#000000" stroke="#FFFFFF" stroke-width="4" />
     </rule>
     <rule e="node" k="place" v="village" zoom-min="12">
-        <caption font-family="monospace" k="name" font-size="14" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
+        <caption k="name" font-size="14" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
     </rule>
     <rule e="node" k="place" v="suburb|neighbourhood|hamlet" zoom-min="14">
-        <caption font-family="monospace" k="name" font-size="12" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
+        <caption k="name" font-size="12" fill="#000000" stroke="#FFFFFF" stroke-width="3" />
     </rule>
 
     <!-- shops, cafés and other places, close up -->
     <rule e="node" k="amenity|shop|tourism" v="*" zoom-min="18">
         <circle r="2" fill="#000000" />
-        <caption font-family="monospace" k="name" dy="-9" font-size="10" fill="#000000" stroke="#FFFFFF" stroke-width="2" />
+        <caption k="name" dy="-9" font-size="10" fill="#000000" stroke="#FFFFFF" stroke-width="2" />
     </rule>
 </rendertheme>

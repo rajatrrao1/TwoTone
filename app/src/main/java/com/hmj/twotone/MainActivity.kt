@@ -243,6 +243,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
         prefs = Prefs(this)
         // Draw edge to edge, and hide Android's status bar before the first frame,
         // so the page never changes size afterwards.

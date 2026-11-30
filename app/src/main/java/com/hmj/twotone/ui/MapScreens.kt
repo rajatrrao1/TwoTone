@@ -128,6 +128,7 @@ fun MapsScreen(
     // A download that finished while you were elsewhere is unpacked and moved here.
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { MapFiles.progress(ctx) } } }
     val hasMap = remember { MapFiles.ready(ctx) }
+    var lastError by remember { mutableStateOf(com.hmj.twotone.CrashLog.read(ctx)) }
     PageColumn {
         PageHeader("maps", onBack)
         val rows = buildList<@Composable () -> Unit> {
@@ -144,10 +145,22 @@ fun MapsScreen(
                 add { SectionBar("recent", "hold to forget") }
                 Places.recent.forEach { p -> add { ListRow(label(p), trailing = "▸", onLongPress = { Places.forget(ctx, p) }) { onPlace(p) } } }
             }
+            lastError?.let { err ->
+                add { SectionBar("last error", "hold to clear") }
+                add {
+                    ListRow(err.lines().drop(1).firstOrNull { it.isNotBlank() }?.trim()?.take(60) ?: "error", trailing = "send ▸",
+                        onLongPress = { com.hmj.twotone.CrashLog.clear(ctx); lastError = null }) {
+                        try {
+                            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, err), "send the error")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } catch (e: Exception) { }
+                    }
+                }
+            }
             add { SectionBar("offline map") }
             add { ListRow("map of the netherlands", trailing = bracket(if (hasMap) "on phone" else "get it"), onPress = onSetup) }
         }
-        PagedList(rows, Modifier.weight(1f), resetKey = Places.pins.size + 100 * Places.recent.size) { it() }
+        PagedList(rows, Modifier.weight(1f), resetKey = "${Places.pins.size} ${Places.recent.size} ${lastError != null}") { it() }
         // Transitous asks apps to link to the sources of its timetable data.
         Column(Modifier.press {
             try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://transitous.org/sources/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
@@ -510,7 +523,7 @@ fun rememberMyPosition(enabled: Boolean): LatLng? {
         if (enabled) {
             // Every source the phone has: GPS, network, fused. The first answer wins, better ones follow.
             lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }.forEach { prov ->
-                try { lm.requestLocationUpdates(prov, 2000L, 2f, l, Looper.getMainLooper()) } catch (e: Exception) { }
+                try { lm.requestLocationUpdates(prov, 3000L, 4f, l, Looper.getMainLooper()) } catch (e: Exception) { }
             }
         }
         onDispose { try { lm.removeUpdates(l) } catch (e: Exception) { } }
@@ -574,7 +587,7 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
     var finding by remember { mutableStateOf(false) }
     // How many satellites the GPS can see, so "finding you" shows it is working.
     var sats by remember { mutableStateOf(Pair(0, 0)) }
-    DisposableEffect(gate.granted) {
+    DisposableEffect(gate.granted, finding) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val cb = object : android.location.GnssStatus.Callback() {
             override fun onSatelliteStatusChanged(status: android.location.GnssStatus) {
@@ -583,7 +596,7 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
                 sats = used to status.satelliteCount
             }
         }
-        if (gate.granted) try { lm.registerGnssStatusCallback(cb, android.os.Handler(Looper.getMainLooper())) } catch (e: SecurityException) { }
+        if (gate.granted && finding) try { lm.registerGnssStatusCallback(cb, android.os.Handler(Looper.getMainLooper())) } catch (e: Exception) { }
         onDispose { try { lm.unregisterGnssStatusCallback(cb) } catch (e: Exception) { } }
     }
     // Place you straight away from nearby Wi-Fi, while the GPS warms up.
@@ -603,7 +616,7 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
             val h = Geo.here(ctx)
             finding = false
             if (h != null) { located = h; handle.focusOn(h); note = null }
-            else note = "no fix yet · turn on Wi-Fi, or try outside"
+            else note = "no fix · ${com.hmj.twotone.maps.NetLocate.lastInfo} · gps ${sats.first}/${sats.second}"
         }
     }
 

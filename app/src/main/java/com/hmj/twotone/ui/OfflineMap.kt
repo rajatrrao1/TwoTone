@@ -40,6 +40,7 @@ class MapHandle {
     internal var shownRoute: List<LatLng>? = null
     /** Whether the map has moved to you yet (done once, when the first position comes in). */
     internal var foundMe = false
+    internal var lastMe: LatLng? = null
 
     fun zoom(by: Int) {
         val v = view ?: return
@@ -95,6 +96,7 @@ fun OfflineMap(
     AndroidView(
         modifier = modifier,
         factory = { c ->
+          try {
             AndroidGraphicFactory.createInstance(c.applicationContext as Application)
             val mv = MapView(c)
             mv.isClickable = true
@@ -158,11 +160,23 @@ fun OfflineMap(
             mv.setOnTouchListener { _, ev -> gestures.onTouchEvent(ev); false }
             handle.view = mv
             mv
+          } catch (e: Throwable) {
+            // Show what went wrong in place of the map, rather than closing Two Tone.
+            com.hmj.twotone.CrashLog.record(c, "map", e)
+            handle.view = null
+            android.widget.TextView(c).apply {
+                text = "The map couldn't be opened.\n\n${e.javaClass.simpleName}: ${e.message ?: ""}"
+                setTextColor(BLACK); setBackgroundColor(WHITE); textSize = 16f; setPadding(40, 40, 40, 40)
+            }
+          }
         },
-        update = { mv ->
-            // Follow your position, and a new route after planning again.
+        update = update@{ v ->
+            val mv = v as? MapView ?: return@update
+            // Follow your position, and a new route after planning again. The map is only redrawn
+            // when you have moved, because every redraw makes the E-ink screen refresh.
             val dot = handle.meDot; val core = handle.meCore
-            if (me != null && dot != null && core != null) {
+            if (me != null && dot != null && core != null && me != handle.lastMe) {
+                handle.lastMe = me
                 if (!mv.layerManager.layers.contains(dot)) { mv.layerManager.layers.add(dot); mv.layerManager.layers.add(core) }
                 dot.setLatLong(LatLong(me.lat, me.lon)); core.setLatLong(LatLong(me.lat, me.lon))
                 dot.requestRedraw(); core.requestRedraw()

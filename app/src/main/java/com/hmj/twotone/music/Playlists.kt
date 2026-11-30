@@ -184,10 +184,11 @@ object Playlists {
         load(ctx)
         val first = !meta(ctx).getBoolean("metPartner", false)
         val theirs = PlaylistSync.fetch(ctx) ?: return
+        val theirTime = try { parse(theirs).first } catch (e: Exception) { return }
         val changed = receive(ctx, theirs, merge = first)
         if (first) meta(ctx).edit().putBoolean("metPartner", true).apply()
-        // After a merge (or if ours is the newer set), the other app gets ours.
-        if (first || !changed) PlaylistSync.send(ctx, toJson())
+        // After a merge, or if ours is really newer, the other app gets ours. Equal sets: nothing to send.
+        if (first || (!changed && updatedAt > theirTime)) PlaylistSync.send(ctx, toJson())
     }
 
     private fun persist() {

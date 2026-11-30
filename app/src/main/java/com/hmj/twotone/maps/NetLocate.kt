@@ -21,6 +21,9 @@ import java.net.URL
 object NetLocate {
     private const val URL_ = "https://api.beacondb.net/v1/geolocate"
 
+    /** What the last attempt found, in words, for when no position comes back. */
+    @Volatile var lastInfo: String = ""
+
     /** Returns a position and its accuracy in metres, or null. Call off the main thread. */
     @SuppressLint("MissingPermission")
     fun locate(ctx: Context): Pair<LatLng, Double>? {
@@ -62,7 +65,8 @@ object NetLocate {
                 }
             }
         } catch (e: Exception) { }
-        if (wifi.length() == 0 && cells.length() == 0) return null
+        val seen = "wi-fi ${wifi.length()}, masts ${cells.length()}"
+        if (wifi.length() == 0 && cells.length() == 0) { lastInfo = "$seen (is wi-fi on?)"; return null }
         body.put("wifiAccessPoints", wifi).put("cellTowers", cells)
         // A guess from the internet address only says which city; better none than a wrong dot.
         body.put("considerIp", false).put("fallbacks", JSONObject().put("ipf", false).put("lacf", true))
@@ -74,11 +78,12 @@ object NetLocate {
             c.setRequestProperty("User-Agent", Net.AGENT)
             c.setRequestProperty("Content-Type", "application/json")
             c.outputStream.use { it.write(body.toString().toByteArray()) }
-            if (c.responseCode != 200) return null
+            if (c.responseCode != 200) { lastInfo = "$seen, lookup answered ${c.responseCode}"; return null }
             val o = JSONObject(c.inputStream.bufferedReader().readText())
             val loc = o.optJSONObject("location") ?: return null
             val acc = o.optDouble("accuracy", 9999.0)
+            lastInfo = "$seen, found within ${acc.toInt()} m"
             if (acc > 3000) null else LatLng(loc.getDouble("lat"), loc.getDouble("lng")) to acc
-        } catch (e: Exception) { null } finally { c.disconnect() }
+        } catch (e: Exception) { lastInfo = "$seen, lookup failed (${e.javaClass.simpleName})"; null } finally { c.disconnect() }
     }
 }
