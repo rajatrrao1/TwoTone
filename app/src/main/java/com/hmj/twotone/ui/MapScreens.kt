@@ -40,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -513,22 +514,46 @@ fun rememberMyPosition(enabled: Boolean): LatLng? {
     return pos
 }
 
+/** A square button floating on the map: white with a black edge, like the map itself. */
+@Composable
+private fun MapButton(text: String, onPress: () -> Unit) {
+    Box(
+        Modifier.size(58.dp).background(Color.White).border(3.dp, Color.Black).press(onPress = onPress),
+        contentAlignment = Alignment.Center
+    ) { BasicText(text, style = textStyle(26f, bold = true, color = Color.Black, fixed = true)) }
+}
+
 /** The map: the offline map when it's on the phone, otherwise a plain sketch of the route. */
 @Composable
-fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onBack: () -> Unit) {
+fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     val gate = rememberPermissionGate(LOCATION)
     val mine = rememberMyPosition(gate.granted)
-    val me = if (Guide.active) Guide.me ?: mine else mine
+    var located by remember { mutableStateOf<LatLng?>(null) }
+    val me = (if (Guide.active) Guide.me else null) ?: mine ?: located
     val route = MapDraft.route
     val hasMap = remember { MapFiles.ready(ctx) }
     var tapped by remember { mutableStateOf<Place?>(null) }
+    var note by remember { mutableStateOf<String?>(null) }
     val handle = remember { MapHandle() }
+
+    // "me": zoom in on where the phone is, asking the GPS if it doesn't know yet.
+    fun locate() {
+        if (!gate.granted) { gate.request(); return }
+        val m = me
+        if (m != null) { handle.focusOn(m); note = null; return }
+        note = "finding you…"
+        scope.launch {
+            val h = withContext(Dispatchers.IO) { Geo.here(ctx) }
+            if (h != null) { located = h; handle.focusOn(h); note = null }
+            else note = "no GPS fix yet · try near a window or outside"
+        }
+    }
+
     PageColumn {
         PageHeader("map", onBack)
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
             if (hasMap) {
                 OfflineMap(
                     file = MapFiles.file(ctx),
@@ -544,6 +569,24 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onBack: () -> U
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+                // search, floating at the top
+                Box(
+                    Modifier.align(Alignment.TopCenter).padding(10.dp).fillMaxWidth().height(50.dp)
+                        .background(Color.White).border(3.dp, Color.Black).press(onPress = onSearch).padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) { BasicText("search:", style = textStyle(20f, bold = true, color = Color.Black, fixed = true)) }
+                // zoom and "me", floating bottom right
+                Column(Modifier.align(Alignment.BottomEnd).padding(10.dp)) {
+                    MapButton("+") { handle.zoom(1) }
+                    MapButton("−") { handle.zoom(-1) }
+                    Spacer(Modifier.height(10.dp))
+                    MapButton("◎") { locate() }
+                }
+                note?.let {
+                    Box(Modifier.align(Alignment.BottomStart).padding(10.dp).background(Color.Black).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        BasicText(it, style = textStyle(15f, bold = true, color = Color.White, fixed = true))
+                    }
+                }
             } else if (route != null) {
                 RouteSketch(route, MapDraft.junctions, me, Modifier.fillMaxSize().padding(12.dp))
             } else {
@@ -553,19 +596,14 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onBack: () -> U
                 }
             }
         }
-        SolidRule()
         val t = tapped
         if (t != null) {
+            SolidRule()
             ListRow(label(t), trailing = "directions ▸", size = 20f, onLongPress = { tapped = null }) {
                 if (t.name != "…") { MapDraft.place = t; onPlace(t) }
             }
-        }
-        if (hasMap) Row(Modifier.fillMaxWidth().height(48.dp)) {
-            listOf("−" to { handle.zoom(-1) }, "+" to { handle.zoom(1) }, "⌖ me" to { me?.let { handle.centre(it) } ; Unit }).forEach { (label, act) ->
-                Box(Modifier.weight(1f).fillMaxHeight().press { act() }, contentAlignment = Alignment.Center) {
-                    BasicText(label, style = textStyle(22f, bold = true, fixed = true))
-                }
-            }
+        } else if (hasMap) {
+            FooterLine("tap the map to see what's there")
         } else if (route != null) {
             FooterLine("a sketch of the route · get the offline map for streets")
         }
