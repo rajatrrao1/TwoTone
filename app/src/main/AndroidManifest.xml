@@ -7,8 +7,6 @@
         android:name="com.hmj.twotone.permission.SHARE_MUSIC"
         android:protectionLevel="signature" />
     <uses-permission android:name="com.hmj.twotone.permission.SHARE_MUSIC" />
-    <!-- Coffee: the Coffee app's direct link (beans and brews), allowed for this app's key -->
-    <uses-permission android:name="app.kohi.permission.SHARE_COFFEE" />
 
     <!-- Hands "uninstall" over to the system uninstaller -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
@@ -16,6 +14,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- Built-in sections; each is asked for the first time that section opens -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
@@ -41,7 +41,6 @@
     <!-- Which other apps the launcher is allowed to see -->
     <queries>
         <package android:name="com.hmj.musicwheel" />
-        <package android:name="app.kohi" />
 
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -83,11 +82,23 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- Places opened from other apps ("show on map") -->
+            <intent-filter android:label="Two Tone maps">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="geo" />
+            </intent-filter>
         </activity>
         <service
             android:name=".music.MusicService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name=".maps.GuideService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <service
             android:name=".clock.AlarmRingService"

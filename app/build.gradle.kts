@@ -69,4 +69,12 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     // Reads web pages for the news section (open source, MIT licence)
     implementation("org.jsoup:jsoup:1.17.2")
+    // Draws the offline map (open source, LGPL). Map data © OpenStreetMap contributors.
+    val mapsforge = "0.25.0"
+    implementation("org.mapsforge:mapsforge-core:$mapsforge")
+    implementation("org.mapsforge:mapsforge-map:$mapsforge")
+    implementation("org.mapsforge:mapsforge-map-reader:$mapsforge")
+    implementation("org.mapsforge:mapsforge-themes:$mapsforge")
+    implementation("org.mapsforge:mapsforge-map-android:$mapsforge")
+    implementation("com.caverock:androidsvg:1.4")
 }
