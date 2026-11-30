@@ -476,6 +476,7 @@ class MainActivity : ComponentActivity() {
             Page.MapView -> com.hmj.twotone.ui.MapViewScreen(
                 onPlace = { com.hmj.twotone.ui.MapDraft.place = it; push(Page.MapPlace) },
                 onSetup = { push(Page.MapSetup) },
+                onSearch = { push(Page.MapSearch(false)) },
                 onBack = ::pop
             )
 

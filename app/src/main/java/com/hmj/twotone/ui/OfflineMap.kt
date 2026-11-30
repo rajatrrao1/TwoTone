@@ -37,6 +37,8 @@ class MapHandle {
     internal var meDot: FixedPixelCircle? = null
     internal var target: FixedPixelCircle? = null
     internal var shownRoute: List<LatLng>? = null
+    /** Whether the map has moved to you yet (done once, when the first position comes in). */
+    internal var foundMe = false
 
     fun zoom(by: Int) {
         val v = view ?: return
@@ -45,6 +47,13 @@ class MapHandle {
     }
 
     fun centre(at: LatLng) { view?.setCenter(LatLong(at.lat, at.lon)) }
+
+    /** Centre on [at] and zoom in to street level (or stay closer if already closer). */
+    fun focusOn(at: LatLng, zoom: Int = 17) {
+        val v = view ?: return
+        v.setCenter(LatLong(at.lat, at.lon))
+        if (v.model.mapViewPosition.zoomLevel < zoom) v.setZoomLevel(zoom.toByte())
+    }
 }
 
 private fun paint(color: Int, width: Float, style: Style): Paint =
@@ -123,6 +132,7 @@ fun OfflineMap(
 
             // Where to look first: the chosen point, else the whole route, else you.
             val centre = focus ?: if (route.size > 1) null else (me ?: target ?: start)
+            handle.foundMe = me != null || focus != null || route.size > 1
             if (centre != null) {
                 mv.setCenter(LatLong(centre.lat, centre.lon)); mv.setZoomLevel((if (focus != null) 17 else 16).toByte())
             } else {
@@ -152,6 +162,8 @@ fun OfflineMap(
             if (me != null && dot != null) {
                 if (!mv.layerManager.layers.contains(dot)) mv.layerManager.layers.add(dot)
                 dot.setLatLong(LatLong(me.lat, me.lon)); dot.requestRedraw()
+                // Opened before the phone knew where it was: go there once it does.
+                if (!handle.foundMe) { handle.foundMe = true; handle.focusOn(me, 16) }
             }
             if (handle.shownRoute !== route) {
                 val pts = route.map { LatLong(it.lat, it.lon) }
