@@ -125,6 +125,8 @@ fun MapsScreen(
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { Places.load(ctx) }
+    // A download that finished while you were elsewhere is unpacked and moved here.
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { MapFiles.progress(ctx) } } }
     val hasMap = remember { MapFiles.ready(ctx) }
     PageColumn {
         PageHeader("maps", onBack)
@@ -559,7 +561,10 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
     var located by remember { mutableStateOf<LatLng?>(null) }
     val me = (if (Guide.active) Guide.me else null) ?: mine ?: located
     val route = MapDraft.route
-    val hasMap = remember { MapFiles.ready(ctx) }
+    val hasFile = remember { MapFiles.ready(ctx) }
+    // Open the map once to check it, so a file that can't be read shows a message instead of crashing.
+    val openError = remember { if (!hasFile) null else runCatching { MapFiles.openMap(ctx).close() }.exceptionOrNull() }
+    val hasMap = hasFile && openError == null
     var tapped by remember { mutableStateOf<Place?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     val handle = remember { MapHandle() }
@@ -647,6 +652,11 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
                 }
             } else if (route != null) {
                 RouteSketch(route, MapDraft.junctions, me, Modifier.fillMaxSize().padding(12.dp))
+            } else if (openError != null) {
+                Column {
+                    Hint("The map file couldn't be opened where it is (${MapFiles.whereLabel(ctx)}). Move it back inside Two Tone, or pick it again.")
+                    ListRow("open map settings", bold = true, onPress = onSetup)
+                }
             } else {
                 Column {
                     Hint("The map of the Netherlands isn't on the phone yet. It's one download (Wi-Fi is best) and then works without a connection.")
@@ -737,6 +747,10 @@ fun MapSetupScreen(onBack: () -> Unit) {
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         if (tree != null) work("Moving the map. This takes a few minutes.") { MapFiles.moveTo(ctx, tree); "Moved." }
     }
+    var saveTo by remember { mutableStateOf(MapFiles.folderLabel(ctx)) }
+    val saveFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) { MapFiles.setDownloadFolder(ctx, tree); saveTo = MapFiles.folderLabel(ctx) }
+    }
     PageColumn {
         PageHeader("offline map", onBack)
         Hint(if (ready) "The map of the Netherlands is on the phone (${MapFiles.sizeMb(ctx)} MB). It works without a connection." else
@@ -749,13 +763,18 @@ fun MapSetupScreen(onBack: () -> Unit) {
                 if (MapFiles.placedUri(ctx) != null) add { ListRow("move back inside two tone", trailing = "") { work("Moving the map back.") { MapFiles.moveBack(ctx); "Moved back." } } }
             }
             add { SectionBar("get a map") }
+            add {
+                ListRow("save to: $saveTo", trailing = "change", onLongPress = { MapFiles.setDownloadFolder(ctx, null); saveTo = MapFiles.folderLabel(ctx) }) {
+                    saveFolder.launch(null)
+                }
+            }
             add { ListRow(if (ready) "download again" else "download the map", bold = !ready, trailing = "about 400 MB") { MapFiles.startDownload(ctx, big = false); status = "starting" } }
             add { ListRow("more detailed map", trailing = "about 850 MB") { MapFiles.startDownload(ctx, big = true); status = "starting" } }
             add { ListRow("use a map file on the phone", trailing = ".map or .zip") { if (!busy) pick.launch(arrayOf("*/*")) } }
             add { ListRow("stop the download", trailing = "") { MapFiles.cancel(ctx); status = null } }
             if (ready) add { ListRow("delete the map", trailing = "", onLongPress = { MapFiles.delete(ctx); refresh(); status = "Deleted." }) { status = "Hold to delete." } }
         }
-        PagedList(rows, Modifier.weight(1f), resetKey = "$ready$where") { it() }
+        PagedList(rows, Modifier.weight(1f), resetKey = "$ready$where$saveTo") { it() }
         FooterLine("maps: mapsforge.org · openandromaps.org · © openstreetmap")
     }
 }

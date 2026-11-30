@@ -53,9 +53,10 @@ object MapFiles {
     fun openMap(ctx: Context): org.mapsforge.map.reader.MapFile {
         val u = placedUri(ctx)
         if (u != null && placedReady(ctx)) {
+            // Read straight from the file Android hands over (an SD card's path can't be opened directly).
+            // The stream closes the file when the map is closed.
             val pfd = ctx.contentResolver.openFileDescriptor(u, "r")!!
-            // Reading through /proc opens the same file again, so the descriptor can close straight away.
-            return try { org.mapsforge.map.reader.MapFile(File("/proc/self/fd/${pfd.fd}")) } finally { pfd.close() }
+            return org.mapsforge.map.reader.MapFile(android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd))
         }
         return org.mapsforge.map.reader.MapFile(file(ctx))
     }
@@ -72,13 +73,34 @@ object MapFiles {
     }
 
     /** Moves the map into a folder you choose (the SD card, Downloads…) and uses it from there. */
-    fun moveTo(ctx: Context, tree: Uri) {
+    /** The folder new downloads go to, or null for inside Two Tone. */
+    fun downloadFolder(ctx: Context): Uri? = prefs(ctx).getString("downloadTree", null)?.let { Uri.parse(it) }
+
+    fun setDownloadFolder(ctx: Context, tree: Uri?) {
+        if (tree != null) try {
+            ctx.contentResolver.takePersistableUriPermission(tree,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (e: Exception) { }
+        prefs(ctx).edit().putString("downloadTree", tree?.toString()).apply()
+    }
+
+    fun folderLabel(ctx: Context): String {
+        val t = downloadFolder(ctx) ?: return "inside two tone"
+        // "primary:Download/Maps" → "Download/Maps"; an SD card shows as "1A2B-3C4D:Maps"
+        val id = try { android.provider.DocumentsContract.getTreeDocumentId(t) } catch (e: Exception) { return "a folder" }
+        return when {
+            id.startsWith("primary:") -> id.removePrefix("primary:").ifBlank { "phone storage" }
+            else -> "sd card" + id.substringAfter(':', "").let { if (it.isBlank()) "" else " / $it" }
+        }
+    }
+
+    fun moveTo(ctx: Context, tree: Uri, fromPrivate: Boolean = false) {
         val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         try { ctx.contentResolver.takePersistableUriPermission(tree, flags) } catch (e: Exception) { }
         val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree))
         val target = android.provider.DocumentsContract.createDocument(ctx.contentResolver, parent, "application/octet-stream", "netherlands.map")
             ?: throw java.io.IOException("A file couldn't be made in that folder.")
-        val source: java.io.InputStream = placedUri(ctx)?.takeIf { placedReady(ctx) }?.let { ctx.contentResolver.openInputStream(it) }
+        val source: java.io.InputStream = (if (fromPrivate) null else placedUri(ctx)?.takeIf { placedReady(ctx) }?.let { ctx.contentResolver.openInputStream(it) })
             ?: file(ctx).inputStream()
         source.use { input -> ctx.contentResolver.openOutputStream(target)!!.use { input.copyTo(it, 1 shl 16) } }
         val old = placedUri(ctx)
@@ -135,10 +157,18 @@ object MapFiles {
                     sp.edit().remove("downloadId").apply()
                     val got = File(dir(ctx), if (big) "netherlands-download.zip" else "netherlands-download.map")
                     try {
-                        sp.edit().remove("mapUri").apply()
                         if (big) { got.inputStream().use { unzipMap(it, file(ctx)) }; got.delete() }
                         else { file(ctx).delete(); got.renameTo(file(ctx)) }
-                        if (ready(ctx)) "done" else "The download didn't contain a map."
+                        if (file(ctx).length() < 1_000_000) return "The download didn't contain a map."
+                        val tree = downloadFolder(ctx)
+                        if (tree != null) {
+                            // Downloaded inside Two Tone first (Android's downloader can't write to an SD card), now moved to your folder.
+                            moveTo(ctx, tree, fromPrivate = true)
+                        } else {
+                            placedUri(ctx)?.let { old -> try { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, old) } catch (e: Exception) { } }
+                            sp.edit().remove("mapUri").apply()
+                        }
+                        "done"
                     } catch (e: Exception) { "Unpacking failed: ${e.message}" }
                 }
                 DownloadManager.STATUS_FAILED -> {
