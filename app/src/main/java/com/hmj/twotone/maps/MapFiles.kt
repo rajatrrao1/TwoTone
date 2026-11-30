@@ -18,7 +18,84 @@ object MapFiles {
 
     fun dir(ctx: Context): File = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "maps").apply { mkdirs() }
     fun file(ctx: Context): File = File(dir(ctx), "netherlands.map")
-    fun ready(ctx: Context): Boolean = file(ctx).let { it.exists() && it.length() > 1_000_000 }
+    private fun privateReady(ctx: Context) = file(ctx).let { it.exists() && it.length() > 1_000_000 }
+
+    /** A map kept somewhere you chose (a folder, the SD card), used where it is. */
+    fun placedUri(ctx: Context): Uri? = prefs(ctx).getString("mapUri", null)?.let { Uri.parse(it) }
+
+    private fun placedReady(ctx: Context): Boolean {
+        val u = placedUri(ctx) ?: return false
+        return try { ctx.contentResolver.openFileDescriptor(u, "r")?.use { it.statSize > 1_000_000 } ?: false } catch (e: Exception) { false }
+    }
+
+    fun ready(ctx: Context): Boolean = placedReady(ctx) || privateReady(ctx)
+
+    /** Where the map is, in words. */
+    fun whereLabel(ctx: Context): String {
+        if (placedReady(ctx)) return nameOf(ctx, placedUri(ctx)!!) ?: "a folder you chose"
+        return if (privateReady(ctx)) "inside Two Tone" else "not on the phone"
+    }
+
+    fun sizeMb(ctx: Context): Long {
+        placedUri(ctx)?.takeIf { placedReady(ctx) }?.let { u ->
+            return try { ctx.contentResolver.openFileDescriptor(u, "r")?.use { it.statSize / 1_000_000 } ?: 0 } catch (e: Exception) { 0 }
+        }
+        return file(ctx).length() / 1_000_000
+    }
+
+    private fun nameOf(ctx: Context, u: Uri): String? = try {
+        ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    } catch (e: Exception) { null }
+
+    /** Opens the map for drawing, from wherever it is kept. */
+    fun openMap(ctx: Context): org.mapsforge.map.reader.MapFile {
+        val u = placedUri(ctx)
+        if (u != null && placedReady(ctx)) {
+            val pfd = ctx.contentResolver.openFileDescriptor(u, "r")!!
+            // Reading through /proc opens the same file again, so the descriptor can close straight away.
+            return try { org.mapsforge.map.reader.MapFile(File("/proc/self/fd/${pfd.fd}")) } finally { pfd.close() }
+        }
+        return org.mapsforge.map.reader.MapFile(file(ctx))
+    }
+
+    /** Use a .map file where it already is (nothing is copied). */
+    fun isMapFile(ctx: Context, uri: Uri): Boolean = try {
+        ctx.contentResolver.openInputStream(uri)?.use { i -> val b = ByteArray(20); i.read(b) == 20 && String(b) == "mapsforge binary OSM" } ?: false
+    } catch (e: Exception) { false }
+
+    fun useInPlace(ctx: Context, uri: Uri) {
+        try { ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) { }
+        prefs(ctx).edit().putString("mapUri", uri.toString()).apply()
+        if (!placedReady(ctx)) { prefs(ctx).edit().remove("mapUri").apply(); throw IllegalArgumentException("That file can't be read as a map.") }
+    }
+
+    /** Moves the map into a folder you choose (the SD card, Downloads…) and uses it from there. */
+    fun moveTo(ctx: Context, tree: Uri) {
+        val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try { ctx.contentResolver.takePersistableUriPermission(tree, flags) } catch (e: Exception) { }
+        val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree))
+        val target = android.provider.DocumentsContract.createDocument(ctx.contentResolver, parent, "application/octet-stream", "netherlands.map")
+            ?: throw java.io.IOException("A file couldn't be made in that folder.")
+        val source: java.io.InputStream = placedUri(ctx)?.takeIf { placedReady(ctx) }?.let { ctx.contentResolver.openInputStream(it) }
+            ?: file(ctx).inputStream()
+        source.use { input -> ctx.contentResolver.openOutputStream(target)!!.use { input.copyTo(it, 1 shl 16) } }
+        val old = placedUri(ctx)
+        prefs(ctx).edit().putString("mapUri", target.toString()).apply()
+        if (!placedReady(ctx)) { prefs(ctx).edit().apply { if (old != null) putString("mapUri", old.toString()) else remove("mapUri") }.apply(); throw java.io.IOException("The copy couldn't be read back.") }
+        // Free the space the old copy used.
+        file(ctx).delete()
+        if (old != null && old != target) try { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, old) } catch (e: Exception) { }
+    }
+
+    /** Brings a moved map back inside Two Tone. */
+    fun moveBack(ctx: Context) {
+        val u = placedUri(ctx) ?: return
+        ctx.contentResolver.openInputStream(u)!!.use { input -> file(ctx).outputStream().use { input.copyTo(it, 1 shl 16) } }
+        prefs(ctx).edit().remove("mapUri").apply()
+        try { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, u) } catch (e: Exception) { }
+    }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("twotone_maps", Context.MODE_PRIVATE)
 
@@ -58,6 +135,7 @@ object MapFiles {
                     sp.edit().remove("downloadId").apply()
                     val got = File(dir(ctx), if (big) "netherlands-download.zip" else "netherlands-download.map")
                     try {
+                        sp.edit().remove("mapUri").apply()
                         if (big) { got.inputStream().use { unzipMap(it, file(ctx)) }; got.delete() }
                         else { file(ctx).delete(); got.renameTo(file(ctx)) }
                         if (ready(ctx)) "done" else "The download didn't contain a map."
@@ -81,6 +159,7 @@ object MapFiles {
         val tmp = File(dir(ctx), "import.tmp")
         ctx.contentResolver.openInputStream(uri)!!.use { input -> tmp.outputStream().use { input.copyTo(it, 1 shl 16) } }
         val isZip = tmp.inputStream().use { s -> val b = ByteArray(2); s.read(b) == 2 && b[0] == 'P'.code.toByte() && b[1] == 'K'.code.toByte() }
+        prefs(ctx).edit().remove("mapUri").apply()
         if (isZip || name.endsWith(".zip")) { tmp.inputStream().use { unzipMap(it, file(ctx)) }; tmp.delete() }
         else { file(ctx).delete(); tmp.renameTo(file(ctx)) }
         if (!ready(ctx)) throw IllegalArgumentException("That file isn't a map.")
@@ -101,5 +180,9 @@ object MapFiles {
         throw IllegalArgumentException("No .map file inside.")
     }
 
-    fun delete(ctx: Context) { file(ctx).delete() }
+    fun delete(ctx: Context) {
+        file(ctx).delete()
+        placedUri(ctx)?.let { u -> try { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, u) } catch (e: Exception) { } }
+        prefs(ctx).edit().remove("mapUri").apply()
+    }
 }

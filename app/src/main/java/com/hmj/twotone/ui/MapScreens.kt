@@ -506,21 +506,47 @@ fun rememberMyPosition(enabled: Boolean): LatLng? {
             override fun onProviderDisabled(provider: String) {}
         }
         if (enabled) {
-            try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 3f, l, Looper.getMainLooper()) } catch (e: Exception) { }
-            try { lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10_000L, 10f, l, Looper.getMainLooper()) } catch (e: Exception) { }
+            // Every source the phone has: GPS, network, fused. The first answer wins, better ones follow.
+            lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }.forEach { prov ->
+                try { lm.requestLocationUpdates(prov, 2000L, 2f, l, Looper.getMainLooper()) } catch (e: Exception) { }
+            }
         }
         onDispose { try { lm.removeUpdates(l) } catch (e: Exception) { } }
     }
     return pos
 }
 
-/** A square button floating on the map: white with a black edge, like the map itself. */
+private enum class MapIcon { PLUS, MINUS, LOCATE }
+
+/** A square button floating on the map: white with a black edge, its icon drawn (not a font glyph) so it sits dead centre. */
 @Composable
-private fun MapButton(text: String, onPress: () -> Unit) {
+private fun MapButton(icon: MapIcon, onPress: () -> Unit) {
     Box(
         Modifier.size(58.dp).background(Color.White).border(3.dp, Color.Black).press(onPress = onPress),
         contentAlignment = Alignment.Center
-    ) { BasicText(text, style = textStyle(26f, bold = true, color = Color.Black, fixed = true)) }
+    ) {
+        Canvas(Modifier.size(30.dp)) {
+            val c = Offset(size.width / 2, size.height / 2)
+            val w = 4.dp.toPx(); val half = size.width * 0.4f
+            when (icon) {
+                MapIcon.PLUS -> {
+                    drawLine(Color.Black, Offset(c.x - half, c.y), Offset(c.x + half, c.y), w)
+                    drawLine(Color.Black, Offset(c.x, c.y - half), Offset(c.x, c.y + half), w)
+                }
+                MapIcon.MINUS -> drawLine(Color.Black, Offset(c.x - half, c.y), Offset(c.x + half, c.y), w)
+                MapIcon.LOCATE -> {
+                    val r = size.width * 0.3f
+                    drawCircle(Color.Black, r, c, style = Stroke(3.dp.toPx()))
+                    drawCircle(Color.Black, 3.dp.toPx(), c)
+                    val t = size.width * 0.5f
+                    drawLine(Color.Black, Offset(c.x, c.y - t), Offset(c.x, c.y - r), 3.dp.toPx())
+                    drawLine(Color.Black, Offset(c.x, c.y + r), Offset(c.x, c.y + t), 3.dp.toPx())
+                    drawLine(Color.Black, Offset(c.x - t, c.y), Offset(c.x - r, c.y), 3.dp.toPx())
+                    drawLine(Color.Black, Offset(c.x + r, c.y), Offset(c.x + t, c.y), 3.dp.toPx())
+                }
+            }
+        }
+    }
 }
 
 /** The map: the offline map when it's on the phone, otherwise a plain sketch of the route. */
@@ -539,15 +565,18 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
     val handle = remember { MapHandle() }
 
     // "me": zoom in on where the phone is, asking the GPS if it doesn't know yet.
+    var settingsNote by remember { mutableStateOf(false) }
     fun locate() {
         if (!gate.granted) { gate.request(); return }
+        if (!Geo.locationOn(ctx)) { note = "location is off · tap to turn it on"; settingsNote = true; return }
+        settingsNote = false
         val m = me
         if (m != null) { handle.focusOn(m); note = null; return }
-        note = "finding you…"
+        note = "finding you · GPS can take a minute"
         scope.launch {
-            val h = withContext(Dispatchers.IO) { Geo.here(ctx) }
+            val h = Geo.here(ctx)
             if (h != null) { located = h; handle.focusOn(h); note = null }
-            else note = "no GPS fix yet · try near a window or outside"
+            else note = "no GPS fix · try outside, then tap ◎ again"
         }
     }
 
@@ -556,7 +585,7 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
             if (hasMap) {
                 OfflineMap(
-                    file = MapFiles.file(ctx),
+                    openMap = { MapFiles.openMap(ctx) },
                     focus = MapDraft.focus,
                     route = route?.line.orEmpty(),
                     target = route?.to ?: MapDraft.place?.at,
@@ -577,13 +606,20 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
                 ) { BasicText("search:", style = textStyle(20f, bold = true, color = Color.Black, fixed = true)) }
                 // zoom and "me", floating bottom right
                 Column(Modifier.align(Alignment.BottomEnd).padding(10.dp)) {
-                    MapButton("+") { handle.zoom(1) }
-                    MapButton("−") { handle.zoom(-1) }
-                    Spacer(Modifier.height(10.dp))
-                    MapButton("◎") { locate() }
+                    MapButton(MapIcon.PLUS) { handle.zoom(1) }
+                    Spacer(Modifier.height(8.dp))
+                    MapButton(MapIcon.MINUS) { handle.zoom(-1) }
+                    Spacer(Modifier.height(16.dp))
+                    MapButton(MapIcon.LOCATE) { locate() }
                 }
                 note?.let {
-                    Box(Modifier.align(Alignment.BottomStart).padding(10.dp).background(Color.Black).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    Box(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 10.dp, end = 80.dp).background(Color.Black)
+                        .press {
+                            if (settingsNote) try {
+                                ctx.startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            } catch (e: Exception) { }
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)) {
                         BasicText(it, style = textStyle(15f, bold = true, color = Color.White, fixed = true))
                     }
                 }
@@ -650,38 +686,54 @@ fun MapSetupScreen(onBack: () -> Unit) {
     var ready by remember { mutableStateOf(MapFiles.ready(ctx)) }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var where by remember { mutableStateOf(MapFiles.whereLabel(ctx)) }
     // Watch the download while this page is open.
     LaunchedEffect(Unit) {
         while (true) {
             val s = withContext(Dispatchers.IO) { MapFiles.progress(ctx) }
             if (s != null) status = if (s == "done") "The map is ready." else s
-            ready = MapFiles.ready(ctx)
+            if (!busy) { ready = MapFiles.ready(ctx); where = MapFiles.whereLabel(ctx) }
             delay(2000)
         }
     }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            busy = true; status = "Copying the map. This takes a minute."
-            scope.launch {
-                status = withContext(Dispatchers.IO) { runCatching { MapFiles.importFrom(ctx, uri); "The map is ready." }.getOrElse { it.message ?: "That file couldn't be used." } }
-                ready = MapFiles.ready(ctx); busy = false
-            }
+    fun refresh() { ready = MapFiles.ready(ctx); where = MapFiles.whereLabel(ctx) }
+    fun work(start: String, job: () -> String) {
+        if (busy) return
+        busy = true; status = start
+        scope.launch {
+            status = withContext(Dispatchers.IO) { runCatching { job() }.getOrElse { it.message ?: "That didn't work." } }
+            refresh(); busy = false
         }
+    }
+    // A .map is used where it is; a .zip is unpacked into Two Tone.
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) work("Checking the file.") {
+            if (MapFiles.isMapFile(ctx, uri)) { MapFiles.useInPlace(ctx, uri); "Using the map where it is." }
+            else { MapFiles.importFrom(ctx, uri); "The map is ready." }
+        }
+    }
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) work("Moving the map. This takes a few minutes.") { MapFiles.moveTo(ctx, tree); "Moved." }
     }
     PageColumn {
         PageHeader("offline map", onBack)
-        val size = if (ready) " (${MapFiles.file(ctx).length() / 1_000_000} MB)" else ""
-        Hint(if (ready) "The map of the Netherlands is on the phone$size. It works without a connection." else
+        Hint(if (ready) "The map of the Netherlands is on the phone (${MapFiles.sizeMb(ctx)} MB). It works without a connection." else
             "The map is one file of OpenStreetMap data for the whole country, drawn on the phone in black and white. Download it once, ideally on Wi-Fi.")
         status?.let { TextRow(it, bold = true, size = 16f) }
         val rows = buildList<@Composable () -> Unit> {
+            if (ready) {
+                add { SectionBar("where it is", where.take(28)) }
+                add { ListRow("move to a folder…", trailing = "sd card, downloads") { folder.launch(null) } }
+                if (MapFiles.placedUri(ctx) != null) add { ListRow("move back inside two tone", trailing = "") { work("Moving the map back.") { MapFiles.moveBack(ctx); "Moved back." } } }
+            }
+            add { SectionBar("get a map") }
             add { ListRow(if (ready) "download again" else "download the map", bold = !ready, trailing = "about 400 MB") { MapFiles.startDownload(ctx, big = false); status = "starting" } }
             add { ListRow("more detailed map", trailing = "about 850 MB") { MapFiles.startDownload(ctx, big = true); status = "starting" } }
             add { ListRow("use a map file on the phone", trailing = ".map or .zip") { if (!busy) pick.launch(arrayOf("*/*")) } }
             add { ListRow("stop the download", trailing = "") { MapFiles.cancel(ctx); status = null } }
-            if (ready) add { ListRow("delete the map", trailing = "", onLongPress = { MapFiles.delete(ctx); ready = false; status = "Deleted." }) { status = "Hold to delete." } }
+            if (ready) add { ListRow("delete the map", trailing = "", onLongPress = { MapFiles.delete(ctx); refresh(); status = "Deleted." }) { status = "Hold to delete." } }
         }
-        PagedList(rows, Modifier.weight(1f)) { it() }
+        PagedList(rows, Modifier.weight(1f), resetKey = "$ready$where") { it() }
         FooterLine("maps: mapsforge.org · openandromaps.org · © openstreetmap")
     }
 }
