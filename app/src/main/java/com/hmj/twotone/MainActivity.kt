@@ -720,6 +720,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumeTick.intValue++
+        // Take the other app's playlists if they're newer (Music Wheel ↔ Two Tone).
+        val appCtx = applicationContext
+        Thread { com.hmj.twotone.music.Playlists.sync(appCtx) }.start()
         if (leftForAnotherApp && prefs.refreshMode >= 1) refreshPhase.intValue = 1
         applyStatusBar()
         updateStatus()
@@ -866,7 +869,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val now = System.currentTimeMillis()
-                val raw = withContext(Dispatchers.IO) { WeatherApi.fetchForecast(place) }
+                // "Where the phone is" follows the phone: the latest position it knows, each time.
+                val where = if (place.name == "here") WeatherApi.lastKnownLocation(this@MainActivity)
+                    ?.let { place.copy(lat = it.latitude, lon = it.longitude) } ?: place else place
+                val raw = withContext(Dispatchers.IO) { WeatherApi.fetchForecast(where) }
                 val parsed = withContext(Dispatchers.Default) { WeatherApi.parse(raw, place.name, now) }
                 prefs.saveWeather(raw, now)
                 forecast.value = parsed

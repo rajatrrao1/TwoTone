@@ -1,5 +1,18 @@
 # Changes
 
+## 1.8
+- Music: now the same player as the Music Wheel app (queue, gapless, scroll mode, wheel
+  sensitivity, playlist folders, letter jump and the rest).
+- Music: playlists are shared with Music Wheel. With both installed, a playlist made or
+  changed in one shows up in the other. The first time they meet, both sets are joined;
+  after that the newest change wins.
+- Trains: favourite routes. Save one from a trip's results (☆), then tap it at the top of
+  trains to plan it again. Hold a favourite to remove it; hold a recent trip to save it.
+- Phone: a "recent" tab showing the phone's own call history (missed calls in bold).
+- Clock: shows the next alarm set in the phone's own clock app; tap to open it.
+- Weather: "here" now follows where the phone is.
+- Coffee: brews by day shows cups logged in the Coffee app as well as here.
+
 ## 1.7
 - Keyboard: typing in any field on a paged page works again. Opening the keyboard used
   to re-count the rows, which threw away the box being typed in and closed the keyboard.

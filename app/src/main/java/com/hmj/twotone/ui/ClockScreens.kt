@@ -115,6 +115,22 @@ fun ClockScreen(
         val rows = buildList<@Composable () -> Unit> {
             add { SectionBar("alarms", if (AlarmStore.alarms.isEmpty()) "" else "${AlarmStore.alarms.count { it.enabled }} on") }
             add { ListRow("+ new alarm", bold = true) { onEditAlarm(0) } }
+            // Alarms set in the phone's own clock app (or any other app): Android shares the next one.
+            val am = ctx.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager
+            val other = am.nextAlarmClock?.takeIf { it.showIntent?.creatorPackage != ctx.packageName }
+            add {
+                ListRow(
+                    "phone's clock app",
+                    trailing = other?.let {
+                        "next " + java.time.Instant.ofEpochMilli(it.triggerTime).atZone(java.time.ZoneId.systemDefault())
+                            .format(DateTimeFormatter.ofPattern(if (is24h) "EEE HH:mm" else "EEE h:mm a", Locale.getDefault())).lowercase()
+                    } ?: "▸"
+                ) {
+                    try {
+                        ctx.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (e: Exception) { }
+                }
+            }
             if (AlarmStore.alarms.isEmpty()) add { TextRow("No alarms yet.", size = 15f) }
             AlarmStore.alarms.forEach { a ->
                 add {
