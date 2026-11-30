@@ -1,5 +1,18 @@
 # Changes
 
+## 1.9
+- Coffee: a direct link with the Coffee app, like Music Wheel's playlists. With the newest
+  Coffee installed, the coffee section uses Coffee's own beans and brews straight away, both
+  ways: a brew logged here is in Coffee at once, and a change in Coffee shows here next time
+  you look. No folder needs choosing. (Without it, the folder way still works.)
+- Coffee: logging a brew works like the Coffee app (the same code): it starts from your last
+  brew of those beans, shows the fields your method needs (shot time, bloom, steep time and
+  so on), keeps coffee, ratio and water in step, and has the taste compass with the advice
+  for next time, espresso's own included.
+- Coffee: each bean has "+ log a brew with these", its taste compass (where your last brews
+  landed), the advice for next time, and opened / finished for the bag.
+- Coffee: brews logged here before the link move into Coffee once, by themselves.
+
 ## 1.8
 - Music: now the same player as the Music Wheel app (queue, gapless, scroll mode, wheel
   sensitivity, playlist folders, letter jump and the rest).

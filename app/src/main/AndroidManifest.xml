@@ -7,6 +7,8 @@
         android:name="com.hmj.twotone.permission.SHARE_MUSIC"
         android:protectionLevel="signature" />
     <uses-permission android:name="com.hmj.twotone.permission.SHARE_MUSIC" />
+    <!-- Coffee: the Coffee app's direct link (beans and brews), allowed for this app's key -->
+    <uses-permission android:name="app.kohi.permission.SHARE_COFFEE" />
 
     <!-- Hands "uninstall" over to the system uninstaller -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
@@ -39,6 +41,7 @@
     <!-- Which other apps the launcher is allowed to see -->
     <queries>
         <package android:name="com.hmj.musicwheel" />
+        <package android:name="app.kohi" />
 
         <intent>
             <action android:name="android.intent.action.MAIN" />
