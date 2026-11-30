@@ -566,17 +566,39 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
 
     // "me": zoom in on where the phone is, asking the GPS if it doesn't know yet.
     var settingsNote by remember { mutableStateOf(false) }
+    var finding by remember { mutableStateOf(false) }
+    // How many satellites the GPS can see, so "finding you" shows it is working.
+    var sats by remember { mutableStateOf(Pair(0, 0)) }
+    DisposableEffect(gate.granted) {
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val cb = object : android.location.GnssStatus.Callback() {
+            override fun onSatelliteStatusChanged(status: android.location.GnssStatus) {
+                var used = 0
+                for (i in 0 until status.satelliteCount) if (status.usedInFix(i)) used++
+                sats = used to status.satelliteCount
+            }
+        }
+        if (gate.granted) try { lm.registerGnssStatusCallback(cb, android.os.Handler(Looper.getMainLooper())) } catch (e: SecurityException) { }
+        onDispose { try { lm.unregisterGnssStatusCallback(cb) } catch (e: Exception) { } }
+    }
+    // Place you straight away from nearby Wi-Fi, while the GPS warms up.
+    LaunchedEffect(gate.granted) {
+        if (gate.granted && me == null && Geo.locationOn(ctx)) {
+            withContext(Dispatchers.IO) { com.hmj.twotone.maps.NetLocate.locate(ctx) }?.let { if (located == null) located = it.first }
+        }
+    }
     fun locate() {
         if (!gate.granted) { gate.request(); return }
         if (!Geo.locationOn(ctx)) { note = "location is off · tap to turn it on"; settingsNote = true; return }
         settingsNote = false
         val m = me
         if (m != null) { handle.focusOn(m); note = null; return }
-        note = "finding you · GPS can take a minute"
+        finding = true; note = "finding you"
         scope.launch {
             val h = Geo.here(ctx)
+            finding = false
             if (h != null) { located = h; handle.focusOn(h); note = null }
-            else note = "no GPS fix · try outside, then tap ◎ again"
+            else note = "no fix yet · turn on Wi-Fi, or try outside"
         }
     }
 
@@ -612,7 +634,7 @@ fun MapViewScreen(onPlace: (Place) -> Unit, onSetup: () -> Unit, onSearch: () ->
                     Spacer(Modifier.height(16.dp))
                     MapButton(MapIcon.LOCATE) { locate() }
                 }
-                note?.let {
+                (if (finding) "finding you · GPS sees ${sats.second} satellites, using ${sats.first}" else note)?.let {
                     Box(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 10.dp, end = 80.dp).background(Color.Black)
                         .press {
                             if (settingsNote) try {

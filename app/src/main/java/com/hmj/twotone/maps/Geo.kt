@@ -120,7 +120,8 @@ object Geo {
 
     /**
      * The phone's position: a recent fix if there is one, otherwise the first fix from any
-     * source (GPS, network, fused). A cold GPS start can take a minute or two, so this waits.
+     * source: nearby Wi-Fi and masts first (quick), then GPS, network or fused. A cold GPS
+     * start can take a minute or two indoors, so this waits for it if nothing else answers.
      */
     @SuppressLint("MissingPermission")
     suspend fun here(ctx: Context, waitMs: Long = 120_000L): LatLng? {
@@ -129,6 +130,9 @@ object Geo {
             .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (e: SecurityException) { null } }
             .maxByOrNull { it.time }
         if (last != null && System.currentTimeMillis() - last.time < 120_000L) return LatLng(last.latitude, last.longitude)
+        // Wi-Fi and masts answer in a second or two; use that unless the GPS is quicker.
+        val quick = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NetLocate.locate(ctx) }
+        if (quick != null) return quick.first
         val providers = lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }
         val fresh: Location? = if (providers.isEmpty()) null else withTimeoutOrNull(waitMs) {
             suspendCancellableCoroutine<Location?> { cont ->
