@@ -1,16 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Music Wheel and Two Tone share playlists. Only apps signed with the same key
+         may use this, so nothing else on the phone can read or change them. -->
+    <permission
+        android:name="com.hmj.twotone.permission.SHARE_MUSIC"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.hmj.twotone.permission.SHARE_MUSIC" />
+
     <!-- Hands "uninstall" over to the system uninstaller -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Weather only: MET Norway forecasts and the town search -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- Built-in sections; each is asked for the first time that section opens -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Phone: the phone's own call history -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- Keeps music playing with the screen off, with Bluetooth / lock-screen controls -->
@@ -29,6 +40,8 @@
 
     <!-- Which other apps the launcher is allowed to see -->
     <queries>
+        <package android:name="com.hmj.musicwheel" />
+
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -69,11 +82,23 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- Places opened from other apps ("show on map") -->
+            <intent-filter android:label="Two Tone maps">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="geo" />
+            </intent-filter>
         </activity>
         <service
             android:name=".music.MusicService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name=".maps.GuideService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <service
             android:name=".clock.AlarmRingService"
@@ -110,5 +135,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <provider
+            android:name=".music.PlaylistProvider"
+            android:authorities="${applicationId}.playlists"
+            android:exported="true"
+            android:permission="com.hmj.twotone.permission.SHARE_MUSIC" />
     </application>
 </manifest>

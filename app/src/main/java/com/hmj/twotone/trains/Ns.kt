@@ -122,7 +122,28 @@ object Ns {
     var recentTrips by mutableStateOf<List<Pair<Station, Station>>>(emptyList())
         private set
 
+    /** Favourite routes, in the order you saved them. */
+    var favouriteTrips by mutableStateOf<List<Pair<Station, Station>>>(emptyList())
+        private set
+
+    private fun routesFrom(text: String) = text.split('\n').mapNotNull { line ->
+        val p = line.split('\t'); if (p.size >= 6) Station(p[0], p[1], p[2]) to Station(p[3], p[4], p[5]) else null
+    }
+    private fun routesTo(l: List<Pair<Station, Station>>) = l.joinToString("\n") { (a, b) ->
+        "${a.code}\t${a.name}\t${a.short}\t${b.code}\t${b.name}\t${b.short}"
+    }
+
+    fun isFavouriteTrip(from: Station, to: Station) = favouriteTrips.any { it.first.code == from.code && it.second.code == to.code }
+
+    /** Saves the route, or takes it out if it was already saved. */
+    fun toggleFavouriteTrip(ctx: Context, from: Station, to: Station) {
+        favouriteTrips = if (isFavouriteTrip(from, to)) favouriteTrips.filterNot { it.first.code == from.code && it.second.code == to.code }
+        else favouriteTrips + (from to to)
+        prefs(ctx).edit().putString("favouriteTrips", routesTo(favouriteTrips)).apply()
+    }
+
     fun loadRecent(ctx: Context) {
+        favouriteTrips = routesFrom(prefs(ctx).getString("favouriteTrips", "").orEmpty())
         recentTrips = prefs(ctx).getString("recentTrips", "").orEmpty().split('\n').mapNotNull { line ->
             val p = line.split('\t'); if (p.size >= 6) Station(p[0], p[1], p[2]) to Station(p[3], p[4], p[5]) else null
         }

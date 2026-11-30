@@ -59,11 +59,29 @@ fun TrainsScreen(
         }
         val rows = buildList<@Composable () -> Unit> {
             add { ListRow("plan a trip", bold = true, size = 26f, onPress = onPlan) }
-            if (Ns.recentTrips.isNotEmpty()) {
-                add { SectionBar("recent trips") }
-                Ns.recentTrips.forEach { (a, b) ->
+            if (Ns.favouriteTrips.isNotEmpty()) {
+                add { SectionBar("favourite routes", "hold to remove") }
+                Ns.favouriteTrips.forEach { (a, b) ->
                     add {
-                        ListRow("${(a.short.ifBlank { a.name }).lowercase()} → ${(b.short.ifBlank { b.name }).lowercase()}", trailing = "▸") {
+                        ListRow(
+                            "★ ${(a.short.ifBlank { a.name }).lowercase()} → ${(b.short.ifBlank { b.name }).lowercase()}",
+                            trailing = "▸", size = 26f,
+                            onLongPress = { Ns.toggleFavouriteTrip(ctx, a, b) }
+                        ) {
+                            TripDraft.from = a; TripDraft.to = b; TripDraft.at = null; TripDraft.arriveBy = false
+                            onTrips()
+                        }
+                    }
+                }
+            }
+            // Recent trips that aren't favourites already
+            val recent = Ns.recentTrips.filterNot { (a, b) -> Ns.isFavouriteTrip(a, b) }
+            if (recent.isNotEmpty()) {
+                add { SectionBar("recent trips", "hold to save") }
+                recent.forEach { (a, b) ->
+                    add {
+                        ListRow("${(a.short.ifBlank { a.name }).lowercase()} → ${(b.short.ifBlank { b.name }).lowercase()}", trailing = "▸",
+                            onLongPress = { Ns.toggleFavouriteTrip(ctx, a, b) }) {
                             TripDraft.from = a; TripDraft.to = b; TripDraft.at = null; TripDraft.arriveBy = false
                             onTrips()
                         }
@@ -76,7 +94,7 @@ fun TrainsScreen(
             }
             add { ListRow("+ add a station", onPress = onAdd) }
         }
-        PagedList(rows, Modifier.weight(1f), resetKey = Ns.favourites.size + 10 * Ns.recentTrips.size) { it() }
+        PagedList(rows, Modifier.weight(1f), resetKey = Ns.favourites.size + 10 * Ns.recentTrips.size + 100 * Ns.favouriteTrips.size) { it() }
         androidx.compose.foundation.layout.Column(Modifier.press(onPress = onKey)) {
             FooterLine("live from NS · hold a station to remove it · tap here for the key")
         }
@@ -292,6 +310,13 @@ fun TripResultsScreen(onTrip: (com.hmj.twotone.trains.Trip) -> Unit, onBack: () 
     }
     PageColumn {
         PageHeader("${(from?.short?.ifBlank { from.name } ?: "?").lowercase()} → ${(to?.short?.ifBlank { to.name } ?: "?").lowercase()}", onBack)
+        if (from != null && to != null) {
+            val saved = Ns.isFavouriteTrip(from, to)
+            ListRow(if (saved) "★ favourite route" else "☆ save as favourite route", trailing = if (saved) "tap to remove" else "") {
+                Ns.toggleFavouriteTrip(ctx, from, to)
+            }
+            SolidRule()
+        }
         val r = result
         when {
             r == null -> Hint("Asking NS.")

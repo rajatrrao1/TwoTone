@@ -14,6 +14,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,9 +85,28 @@ fun PhoneScreen(onBack: () -> Unit) {
     val stopSearching = { searching = false; nameQuery = "" }
     BackHandler(enabled = searching) { stopSearching() }
 
+    // contacts, or the phone's own call history
+    var showRecent by rememberSaveable { mutableStateOf(false) }
+
     PageColumn {
         PageHeader(if (searching) "contacts" else "phone", onBack = if (searching) stopSearching else onBack)
-        Contacts(
+        if (!searching) {
+            val p = LocalPalette.current
+            Row(Modifier.fillMaxWidth().height(36.dp)) {
+                listOf("contacts" to false, "recent" to true).forEach { (label, rec) ->
+                    val on = showRecent == rec
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().background(if (on) p.ink else p.paper).press { showRecent = rec },
+                        contentAlignment = Alignment.Center
+                    ) { BasicText(label, style = textStyle(16f, bold = true, color = if (on) p.paper else p.ink, fixed = true)) }
+                }
+            }
+        }
+        if (showRecent && !searching) RecentCalls(
+            modifier = Modifier.weight(1f),
+            onCall = { call(it) },
+            onPick = { number = it; showRecent = false }
+        ) else Contacts(
             typed = number,
             nameQuery = nameQuery,
             searching = searching,
@@ -285,4 +306,87 @@ private fun openIntent(ctx: Context, intent: Intent) {
 /** [direct] = call straight away; otherwise open the number in the phone's own dialer. */
 private fun placeCall(ctx: Context, number: String, direct: Boolean) {
     openIntent(ctx, Intent(if (direct) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+}
+
+
+private class CallEntry(val number: String, val name: String, val type: Int, val time: Long, val count: Int)
+
+/**
+ * The phone's own call history (the same list the phone app shows), newest first,
+ * with repeated calls from one number folded together. Tap to call back; hold to put
+ * the number on the keypad.
+ */
+@Composable
+private fun RecentCalls(modifier: Modifier, onCall: (String) -> Unit, onPick: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val gate = rememberPermissionGate(listOf(Manifest.permission.READ_CALL_LOG))
+    if (!gate.granted) {
+        Column(modifier) { AskPermission("To show the calls from the phone's own call history, allow reading the call log.", gate) }
+        return
+    }
+    val tick = LocalResumeTick.current
+    var calls by remember { mutableStateOf<List<CallEntry>?>(null) }
+    LaunchedEffect(tick) { calls = withContext(Dispatchers.IO) { loadCalls(ctx) } }
+    val list = calls
+    Column(modifier) {
+        when {
+            list == null -> Hint("Loading the call history.")
+            list.isEmpty() -> Hint("No calls yet.")
+            else -> PagedList(list, Modifier.weight(1f), rowSize = 26f) { c ->
+                val kind = when (c.type) {
+                    android.provider.CallLog.Calls.MISSED_TYPE -> "missed"
+                    android.provider.CallLog.Calls.OUTGOING_TYPE -> "out"
+                    android.provider.CallLog.Calls.REJECTED_TYPE -> "declined"
+                    else -> "in"
+                }
+                Column(
+                    Modifier.fillMaxWidth().height(rowHeight(26f))
+                        .press(onLongPress = { onPick(c.number) }) { onCall(c.number) }
+                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(
+                            c.name.ifBlank { c.number }.lowercase() + if (c.count > 1) " (${c.count})" else "",
+                            Modifier.weight(1f), style = textStyle(20f, bold = c.type == android.provider.CallLog.Calls.MISSED_TYPE),
+                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis
+                        )
+                        BasicText(callAgo(c.time), style = textStyle(14f), maxLines = 1)
+                    }
+                    BasicText(kind + if (c.name.isNotBlank()) " · ${c.number}" else "", style = textStyle(13f), maxLines = 1, softWrap = false)
+                }
+            }
+        }
+        if (list != null && list.isEmpty()) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+    }
+}
+
+private fun callAgo(t: Long): String {
+    val m = (System.currentTimeMillis() - t) / 60_000L
+    return when {
+        m < 1 -> "now"; m < 60 -> "$m min"; m < 24 * 60 -> "${m / 60} h"
+        m < 7 * 24 * 60 -> java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()).dayOfWeek.name.take(3).lowercase()
+        else -> java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM")).lowercase()
+    }
+}
+
+private fun loadCalls(ctx: Context): List<CallEntry> {
+    val out = mutableListOf<CallEntry>()
+    try {
+        ctx.contentResolver.query(
+            android.provider.CallLog.Calls.CONTENT_URI,
+            arrayOf(android.provider.CallLog.Calls.NUMBER, android.provider.CallLog.Calls.CACHED_NAME,
+                android.provider.CallLog.Calls.TYPE, android.provider.CallLog.Calls.DATE),
+            null, null, "${android.provider.CallLog.Calls.DATE} DESC"
+        )?.use { c ->
+            while (c.moveToNext() && out.size < 200) {
+                val number = c.getString(0) ?: continue
+                val e = CallEntry(number, c.getString(1).orEmpty(), c.getInt(2), c.getLong(3), 1)
+                // Fold a run of calls from the same number with the same kind into one row.
+                val last = out.lastOrNull()
+                if (last != null && last.number == e.number && last.type == e.type) out[out.lastIndex] = CallEntry(last.number, last.name, last.type, last.time, last.count + 1)
+                else out += e
+            }
+        }
+    } catch (e: SecurityException) { return emptyList() }
+    return out
 }

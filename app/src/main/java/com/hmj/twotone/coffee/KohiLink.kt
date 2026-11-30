@@ -16,7 +16,9 @@ data class KohiBean(
     val id: String, val name: String, val roaster: String, val finished: Boolean,
     val lines: List<Pair<String, String>>, val updated: Long,
     /** The recipe Coffee keeps for these beans, used to fill in a new brew. */
-    val recipe: Map<String, String> = emptyMap()
+    val recipe: Map<String, String> = emptyMap(),
+    /** Brews logged in the Coffee app (not the ones it took from Two Tone). */
+    val ownBrews: List<DailyBrew> = emptyList()
 )
 
 /**
@@ -27,7 +29,9 @@ data class KohiBean(
 data class DailyBrew(
     val id: Long, val beanId: String, val beanName: String, val date: String, val time: Long,
     val method: String, val temp: String, val grind: String, val dose: String, val water: String,
-    val rating: Int, val note: String
+    val rating: Int, val note: String,
+    /** True for a brew logged in the Coffee app itself (shown here, changed there). */
+    val fromCoffee: Boolean = false
 )
 
 /**
@@ -86,7 +90,7 @@ object KohiLink {
         "time" to "time", "rating" to "rating", "myNotes" to "my notes", "bagGrams" to "bag", "price" to "price",
         "opened" to "opened", "finishedOn" to "finished on", "url" to "link"
     )
-    private val SKIP = setOf("id", "name", "added", "updated", "finished")
+    private val SKIP = setOf("id", "name", "added", "updated", "finished", "brews")
 
     private fun pretty(key: String) = key.replace(Regex("([a-z])([A-Z])"), "$1 $2").replace('_', ' ').lowercase()
 
@@ -157,6 +161,22 @@ object KohiLink {
         val rest = keys.filter { it !in SKIP && ORDER.none { (k, _) -> k == it } }
             .mapNotNull { k -> valueText(k, o.opt(k))?.let { pretty(k) to it } }
         val recipe = recipeOf(o)
+        val beanName = o.optString("name").ifBlank { "unnamed beans" }
+        val log = o.optJSONArray("brews")
+        val own = (0 until (log?.length() ?: 0)).mapNotNull { log?.optJSONObject(it) }
+            .filter { it.optString("source").isBlank() }   // ones that came from Two Tone are already here
+            .map { b ->
+                val at = b.optLong("at", 0L)
+                val zone = java.time.ZoneId.systemDefault()
+                DailyBrew(
+                    id = -(at.takeIf { it > 0 } ?: b.optString("id").hashCode().toLong()),
+                    beanId = o.optString("id"), beanName = beanName,
+                    date = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate().toString(), time = at,
+                    method = listOf(b.optString("method"), b.optString("brewer")).filter { it.isNotBlank() }.joinToString(" "),
+                    temp = b.optString("temp"), grind = b.optString("grind"), dose = b.optString("dose"), water = b.optString("water"),
+                    rating = b.optInt("rating"), note = b.optString("notes"), fromCoffee = true
+                )
+            }
         return KohiBean(
             id = o.optString("id"),
             name = o.optString("name").ifBlank { "unnamed beans" },
@@ -164,7 +184,8 @@ object KohiLink {
             finished = o.optBoolean("finished", false),
             lines = known + rest,
             updated = o.optLong("updated", o.optLong("added", 0L)),
-            recipe = recipe
+            recipe = recipe,
+            ownBrews = own
         )
     }
 

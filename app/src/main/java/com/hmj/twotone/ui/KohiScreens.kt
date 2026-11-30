@@ -44,12 +44,14 @@ fun KohiScreen(onBack: () -> Unit, onUnlinked: () -> Unit) {
     }
 
     val beansNow = result?.getOrNull().orEmpty()
+    // Both logs together: cups logged here, and cups logged in the Coffee app itself.
+    val allBrews = (brews + beansNow.flatMap { it.ownBrews }).sortedByDescending { it.time }
     if (logging) {
         LogBrewPage(beansNow.filter { !it.finished }, brews, onSaved = { logging = false; brewsVersion++ }, onBack = { logging = false })
         return
     }
     if (byDay) {
-        BrewsByDayPage(brews, onDelete = { id ->
+        BrewsByDayPage(allBrews, onDelete = { id ->
             kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
                 try { KohiLink.saveBrews(ctx, removeId = id) } catch (e: Exception) { }
                 withContext(Dispatchers.Main) { brewsVersion++ }
@@ -89,11 +91,11 @@ fun KohiScreen(onBack: () -> Unit, onUnlinked: () -> Unit) {
                 val all = r.getOrThrow()
                 val shown = all.filter { showFinished || !it.finished }
                 val today = java.time.LocalDate.now().toString()
-                val todays = brews.count { it.date == today }
+                val todays = allBrews.count { it.date == today }
                 val rows: List<KohiBean?> = listOf<KohiBean?>(KohiBean("+log", "", "", false, emptyList(), 0), KohiBean("+days", "", "", false, emptyList(), 0), null) + shown
                 PagedList(rows, Modifier.weight(1f), resetKey = shown.size) { b ->
                     if (b?.id == "+log") ListRow("+ log a brew", bold = true, trailing = if (todays > 0) "$todays today" else "") { logging = true }
-                    else if (b?.id == "+days") ListRow("brews by day", trailing = "${brews.size} ▸") { byDay = true }
+                    else if (b?.id == "+days") ListRow("brews by day", trailing = "${allBrews.size} ▸") { byDay = true }
                     else if (b == null) ListRow("add or change beans in coffee") {
                         if (!KohiLink.openApp(ctx)) android.widget.Toast.makeText(ctx, "The Coffee app isn't installed.", android.widget.Toast.LENGTH_SHORT).show()
                     }
@@ -247,10 +249,10 @@ private fun BrewsByDayPage(brews: List<com.hmj.twotone.coffee.DailyBrew>, onDele
                     b.dose.takeIf { it.isNotBlank() }?.let { "$it g" }, b.water.takeIf { it.isNotBlank() }?.let { "$it ml" })
                     .filter { !it.isNullOrBlank() }.joinToString(" · ")
                 androidx.compose.foundation.layout.Column(
-                    Modifier.fillMaxWidth().height(rowHeight(26f)).press(onLongPress = { onDelete(b.id) }) { }.padding(horizontal = 14.dp, vertical = 4.dp)
+                    Modifier.fillMaxWidth().height(rowHeight(26f)).press(onLongPress = { if (!b.fromCoffee) onDelete(b.id) }) { }.padding(horizontal = 14.dp, vertical = 4.dp)
                 ) {
                     Row {
-                        BasicText(b.beanName.lowercase(), Modifier.weight(1f), style = textStyle(18f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        BasicText(b.beanName.lowercase() + if (b.fromCoffee) " · coffee" else "", Modifier.weight(1f), style = textStyle(18f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         if (b.rating > 0) BasicText("★".repeat(b.rating), style = textStyle(15f), maxLines = 1)
                     }
                     BasicText(listOf(detail, b.note).filter { it.isNotBlank() }.joinToString(" · "), style = textStyle(13f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
@@ -262,6 +264,6 @@ private fun BrewsByDayPage(brews: List<com.hmj.twotone.coffee.DailyBrew>, onDele
         PageHeader("brews by day", onBack)
         if (rows.isEmpty()) Hint("No brews logged yet.")
         PagedList(rows, Modifier.weight(1f), resetKey = brews.size) { it() }
-        FooterLine("kept in coffee-brews.json beside coffee's beans · hold a cup to delete it")
+        FooterLine("with the coffee app's own brews · hold a cup logged here to delete it")
     }
 }

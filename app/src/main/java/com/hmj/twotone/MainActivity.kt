@@ -131,6 +131,14 @@ sealed interface Page {
     data object Timer : Page
     data object Focus : Page
     data object Trains : Page
+    data object Maps : Page
+    data class MapSearch(val forFrom: Boolean) : Page
+    data object MapPlace : Page
+    data object MapRoute : Page
+    data object MapTrip : Page
+    data object MapGuide : Page
+    data object MapView : Page
+    data object MapSetup : Page
     data object AddStation : Page
     data object NsKey : Page
     data object PlanTrip : Page
@@ -429,6 +437,50 @@ class MainActivity : ComponentActivity() {
                 onTrips = { push(Page.TripResults) }
             )
 
+            Page.Maps -> com.hmj.twotone.ui.MapsScreen(
+                onSearch = { push(Page.MapSearch(false)) },
+                onPlace = { com.hmj.twotone.ui.MapDraft.place = it; push(Page.MapPlace) },
+                onMap = { com.hmj.twotone.ui.MapDraft.route = null; com.hmj.twotone.ui.MapDraft.focus = null; push(Page.MapView) },
+                onSetup = { push(Page.MapSetup) },
+                onGuide = { push(Page.MapGuide) },
+                onBack = ::pop
+            )
+
+            is Page.MapSearch -> com.hmj.twotone.ui.MapSearchScreen(
+                forFrom = page.forFrom,
+                onPick = { p ->
+                    if (page.forFrom) { com.hmj.twotone.ui.MapDraft.from = p; pop() }
+                    else if (p != null) { com.hmj.twotone.ui.MapDraft.place = p; pop(); push(Page.MapPlace) }
+                },
+                onBack = ::pop
+            )
+
+            Page.MapPlace -> com.hmj.twotone.ui.MapPlaceScreen(
+                onRoute = { com.hmj.twotone.ui.MapDraft.mode = it; push(Page.MapRoute) },
+                onMap = { push(Page.MapView) },
+                onBack = ::pop
+            )
+
+            Page.MapRoute -> com.hmj.twotone.ui.MapRouteScreen(
+                onPickFrom = { push(Page.MapSearch(true)) },
+                onTransitTrip = { push(Page.MapTrip) },
+                onGuide = { push(Page.MapGuide) },
+                onMap = { push(Page.MapView) },
+                onBack = ::pop
+            )
+
+            Page.MapTrip -> com.hmj.twotone.ui.MapTransitTripScreen(onGuide = { push(Page.MapGuide) }, onMap = { push(Page.MapView) }, onBack = ::pop)
+
+            Page.MapGuide -> com.hmj.twotone.ui.MapGuideScreen(onMap = { push(Page.MapView) }, onBack = ::pop)
+
+            Page.MapView -> com.hmj.twotone.ui.MapViewScreen(
+                onPlace = { com.hmj.twotone.ui.MapDraft.place = it; push(Page.MapPlace) },
+                onSetup = { push(Page.MapSetup) },
+                onBack = ::pop
+            )
+
+            Page.MapSetup -> com.hmj.twotone.ui.MapSetupScreen(onBack = ::pop)
+
             Page.PlanTrip -> com.hmj.twotone.ui.PlanTripScreen(
                 onPickFrom = { push(Page.PickTripStation("from")) },
                 onPickTo = { push(Page.PickTripStation("to")) },
@@ -641,6 +693,7 @@ class MainActivity : ComponentActivity() {
                 Section.BOOKS -> Page.Books
                 Section.NEWS -> Page.News
                 Section.TRAINS -> Page.Trains
+                Section.MAPS -> Page.Maps
             }
         )
     }
@@ -720,6 +773,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumeTick.intValue++
+        // Take the other app's playlists if they're newer (Music Wheel ↔ Two Tone).
+        val appCtx = applicationContext
+        Thread { com.hmj.twotone.music.Playlists.sync(appCtx) }.start()
         if (leftForAnotherApp && prefs.refreshMode >= 1) refreshPhase.intValue = 1
         applyStatusBar()
         updateStatus()
@@ -745,6 +801,14 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         when {
             intent == null -> Unit
+            // The directions notification
+            intent.getBooleanExtra("openGuide", false) -> { goHome(); push(Page.Maps); push(Page.MapGuide) }
+            // Another app showing a place ("geo:52.37,4.89?q=…")
+            intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "geo" -> {
+                val place = com.hmj.twotone.maps.GeoLink.parse(intent.data!!)
+                goHome(); push(Page.Maps)
+                if (place != null) { com.hmj.twotone.ui.MapDraft.place = place; push(Page.MapPlace) } else push(Page.MapSearch(false))
+            }
             intent.action == ACTION_OPEN_MUSIC -> { goHome(); push(Page.Music) }
             intent.action == ACTION_OPEN_CLOCK -> { goHome(); push(Page.Clock) }
             // "Share → Two Tone" from a browser: read the page as text
@@ -866,7 +930,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val now = System.currentTimeMillis()
-                val raw = withContext(Dispatchers.IO) { WeatherApi.fetchForecast(place) }
+                // "Where the phone is" follows the phone: the latest position it knows, each time.
+                val where = if (place.name == "here") WeatherApi.lastKnownLocation(this@MainActivity)
+                    ?.let { place.copy(lat = it.latitude, lon = it.longitude) } ?: place else place
+                val raw = withContext(Dispatchers.IO) { WeatherApi.fetchForecast(where) }
                 val parsed = withContext(Dispatchers.Default) { WeatherApi.parse(raw, place.name, now) }
                 prefs.saveWeather(raw, now)
                 forecast.value = parsed
