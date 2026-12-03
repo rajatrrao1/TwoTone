@@ -161,48 +161,65 @@ fun WeatherScreen(
     }
 }
 
+/** "wind   ↖ se 7 km/h · light breeze": a quiet label, then the value. */
+@Composable
+private fun InfoLine(label: String, content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(label, Modifier.width(58.dp), style = textStyle(15f), maxLines = 1, softWrap = false)
+        content()
+    }
+}
+
 @Composable
 private fun NowPage(f: Forecast, is24h: Boolean) {
     val zone = ZoneId.systemDefault()
     val today = f.days.firstOrNull()
-    WeatherScene(f.nowSymbol, f.isDay, 110.dp)
-    Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicText("${f.nowTemp.roundToInt()}°", style = textStyle(30f, bold = true, fixed = true), maxLines = 1, softWrap = false)
-        Spacer(Modifier.width(12.dp))
+    WeatherScene(f.nowSymbol, f.isDay, 100.dp)
+    // The temperature large on the left; what it's doing and the day's range beside it.
+    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText("${f.nowTemp.roundToInt()}°", style = textStyle(44f, bold = true, fixed = true), maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            BasicText(describe(f.nowSymbol), style = textStyle(15f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            if (today != null) BasicText("${today.max.roundToInt()}° / ${today.min.roundToInt()}°", style = textStyle(15f), maxLines = 1)
+            BasicText(describe(f.nowSymbol), style = textStyle(19f, bold = true), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            if (today != null) BasicText("high ${today.max.roundToInt()}° · low ${today.min.roundToInt()}°", style = textStyle(15f), maxLines = 1, softWrap = false)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                WindArrow(f.windFromDeg)
-                Spacer(Modifier.width(6.dp))
-                BasicText("${compass(f.windFromDeg)} ${f.windKmh.roundToInt()} km/h", style = textStyle(15f), maxLines = 1)
-            }
-            BasicText(beaufort(f.windKmh), style = textStyle(15f), maxLines = 1)
-        }
+    }
+    SolidRule(thickness = 1.dp)
+    InfoLine("wind") {
+        WindArrow(f.windFromDeg)
+        Spacer(Modifier.width(6.dp))
+        BasicText("${compass(f.windFromDeg)} ${f.windKmh.roundToInt()} km/h · ${beaufort(f.windKmh)}",
+            style = textStyle(16f, bold = true), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
     val line = rainLine(f, is24h)
-    if (line.isNotEmpty()) {
-        BasicText(line, Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = textStyle(20f), maxLines = 1, softWrap = false)
+    InfoLine("rain") {
+        BasicText(line.ifEmpty { "dry for now" }, style = textStyle(16f, bold = true), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
+    Spacer(Modifier.height(4.dp))
     SectionBar("the next hours")
-    val fmt = DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h a", Locale.getDefault())
-    // Every other hour, as many as fit
-    val picks = f.hours.filterIndexed { i, _ -> i % 2 == 0 }.take(6)
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    // Hours as "09", "11" (or "9a"), five across, so the labels never run into each other.
+    val fmt = DateTimeFormatter.ofPattern(if (is24h) "HH" else "ha", Locale.getDefault())
+    val picks = f.hours.filterIndexed { i, _ -> i % 2 == 0 }.take(5)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
         picks.forEachIndexed { i, h ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 BasicText(
-                    if (i == 0) "now" else Instant.ofEpochMilli(h.epochMs).atZone(zone).format(fmt).lowercase(),
-                    style = textStyle(13f, fixed = true), maxLines = 1, softWrap = false
+                    if (i == 0) "now" else Instant.ofEpochMilli(h.epochMs).atZone(zone).format(fmt).lowercase().removeSuffix("m"),
+                    style = textStyle(15f, bold = i == 0, fixed = true), maxLines = 1, softWrap = false
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 PixelGrid(WeatherIcons.forSymbol(h.symbol), cell = 2.dp)
-                Spacer(Modifier.height(4.dp))
-                BasicText("${h.temp.roundToInt()}°", style = textStyle(14f, fixed = true), maxLines = 1)
+                Spacer(Modifier.height(6.dp))
+                BasicText("${h.temp.roundToInt()}°", style = textStyle(16f, bold = true, fixed = true), maxLines = 1, softWrap = false)
+                BasicText(
+                    if (h.rainMm >= 0.1) "%.1f".format(Locale.getDefault(), h.rainMm) else " ",
+                    style = textStyle(12f, fixed = true), maxLines = 1, softWrap = false
+                )
             }
         }
+    }
+    if (picks.any { it.rainMm >= 0.1 }) {
+        BasicText("rain in mm per hour", Modifier.padding(horizontal = 14.dp), style = textStyle(12f), maxLines = 1)
     }
 }
 

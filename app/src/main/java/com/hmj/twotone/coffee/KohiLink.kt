@@ -176,15 +176,16 @@ object KohiLink {
         "notes" to "tasting notes", "method" to "method", "brewer" to "brewer", "temp" to "water",
         "grind" to "grind", "dose" to "coffee", "water" to "water amount", "yield" to "yield", "ratio" to "ratio",
         "time" to "time", "rating" to "rating", "myNotes" to "my notes", "bagGrams" to "bag", "price" to "price",
-        "opened" to "opened", "finishedOn" to "finished on", "url" to "link"
+        "roasted" to "roasted", "opened" to "opened", "finishedOn" to "finished on", "url" to "link"
     )
-    private val SKIP = setOf("id", "name", "added", "updated", "finished", "brews")
+    // "photo" is the iPhone's file name for the bag photo: not something to read.
+    private val SKIP = setOf("id", "name", "added", "updated", "finished", "brews", "photo")
 
     private fun pretty(key: String) = key.replace(Regex("([a-z])([A-Z])"), "$1 $2").replace('_', ' ').lowercase()
 
     private fun valueText(key: String, v: Any?): String? {
         if (v == null || v == JSONObject.NULL) return null
-        val dateLike = Regex("(?i)date|opened|finishedon|day|at$").containsMatchIn(key)
+        val dateLike = Regex("(?i)date|opened|finishedon|roasted|day|at$").containsMatchIn(key)
         return when (v) {
             is Number -> if (dateLike && v.toLong() > 1_000_000_000_000L)
                 Instant.ofEpochMilli(v.toLong()).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())).lowercase()

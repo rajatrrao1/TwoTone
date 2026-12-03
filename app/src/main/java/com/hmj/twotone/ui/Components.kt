@@ -267,15 +267,15 @@ private fun PageFooter(page: Int, pages: Int, height: Dp, onPrev: () -> Unit, on
 @Composable
 fun PageHeader(title: String, onBack: (() -> Unit)?) {
     Column {
-        Row(Modifier.fillMaxWidth().height(50.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (onBack != null) {
-                    Box(Modifier.press(onPress = onBack).padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
-                        BasicText("◂ back", style = textStyle(16f, bold = true, fixed = true), maxLines = 1, softWrap = false)
-                    }
+        // Back on the left and the clock on the right take the room they need; the title is
+        // centred on the page in what is left between them (so "back" is never cut short).
+        Box(Modifier.fillMaxWidth().height(50.dp)) {
+            if (onBack != null) {
+                Box(Modifier.align(Alignment.CenterStart).press(onPress = onBack).padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
+                    BasicText("◂ back", style = textStyle(16f, bold = true, fixed = true), maxLines = 1, softWrap = false)
                 }
             }
-            BoxWithConstraints(Modifier.weight(2f), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 96.dp), contentAlignment = Alignment.Center) {
                 val big = textStyle(24f, bold = true, fixed = true).copy(textAlign = TextAlign.Center)
                 val normal = textStyle(20f, bold = true, fixed = true).copy(textAlign = TextAlign.Center)
                 val measurer = androidx.compose.ui.text.rememberTextMeasurer()
@@ -290,7 +290,7 @@ fun PageHeader(title: String, onBack: (() -> Unit)?) {
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Box(Modifier.weight(1f).padding(end = 14.dp), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = 14.dp)) {
                 // The launcher's own status bar already shows the time.
                 if (!LocalOwnStatusBar.current) HeaderClock()
             }

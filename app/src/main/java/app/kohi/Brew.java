@@ -70,6 +70,13 @@ public final class Brew {
         return Bean.starsOf(rating);
     }
 
+    /** Keys this version doesn't know (from the iPhone app or a newer version), written back unchanged. */
+    public JSONObject unknown = new JSONObject();
+
+    private static final java.util.Set<String> KNOWN = new java.util.HashSet<>(java.util.Arrays.asList(
+            "id", "at", "method", "brewer", "temp", "grind", "dose", "water", "time", "extras", "rating",
+            "notes", "taste", "strength", "source", "sourceId", "sourceStamp", "editedHere"));
+
     public JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
         o.put("id", id);
@@ -94,11 +101,21 @@ public final class Brew {
             o.put("sourceStamp", sourceStamp);
             o.put("editedHere", editedHere);
         }
+        java.util.Iterator<String> more = unknown.keys();
+        while (more.hasNext()) {
+            String k = more.next();
+            if (!o.has(k)) o.put(k, unknown.opt(k));
+        }
         return o;
     }
 
     public static Brew fromJson(JSONObject o) {
         Brew b = new Brew();
+        java.util.Iterator<String> all = o.keys();
+        while (all.hasNext()) {
+            String k = all.next();
+            if (!KNOWN.contains(k)) try { b.unknown.put(k, o.opt(k)); } catch (JSONException ignored) { }
+        }
         b.id = o.optString("id", b.id);
         if (b.id.isEmpty()) b.id = UUID.randomUUID().toString();
         b.at = o.optLong("at", b.at);

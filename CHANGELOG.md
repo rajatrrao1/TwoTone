@@ -1,5 +1,12 @@
 # Changes
 
+## 1.11
+- Weather: a cleaner first page: a large temperature, wind and rain each on their own line,
+  and five hours across (with rain in mm) so the times no longer run together.
+- Page headers: "back" is never cut short.
+- Coffee: reads the iPhone app's data too (roast date shown, its bag-photo name and any
+  other iPhone-only fields kept when the data goes back and forth).
+
 ## 1.10
 - Maps taken out again: on the Kompakt the position wasn't reliable enough. Its map file
   and cache are deleted on the first start, to free the space. (HERE WeGo or another maps

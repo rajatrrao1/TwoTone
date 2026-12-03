@@ -56,6 +56,12 @@ public final class Bean {
     public String price = "";      // as typed: "10,90"
     public long opened = 0;        // day the bag was opened, 0 = not yet
     public long finishedOn = 0;    // day it ran out, 0 = still going
+    public long roasted = 0;       // roast date printed on the bag, 0 = not filled in
+    public String photo = "";      // the bag photo's file name (set on the iPhone), "" = none
+
+    // Anything a newer version or the iPhone app writes that this one doesn't know yet:
+    // kept as it came and written back, so moving between phones never loses it.
+    public JSONObject unknown = new JSONObject();
 
     // Every brew you logged of this bag, newest first.
     public List<Brew> brews = new ArrayList<>();
@@ -163,6 +169,38 @@ public final class Bean {
         return joinDots(grams(bag), p);
     }
 
+    // Freshness, from the roast date (the same rules as the iPhone app).
+
+    /** Days since roasting, or -1 without a roast date. */
+    public long roastAge() {
+        if (roasted <= 0) return -1;
+        return Math.max(0, ChronoUnit.DAYS.between(date(roasted), LocalDate.now()));
+    }
+
+    /** When a bag usually tastes best, in days after roasting: lighter roasts need longer to rest. */
+    public int[] peakWindow() {
+        if ("Dark".equals(roast)) return new int[]{4, 18};
+        if ("Medium".equals(roast)) return new int[]{7, 25};
+        return new int[]{10, 35};
+    }
+
+    /** "resting", "in its window" or "past its peak"; "" without a roast date. */
+    public String freshness() {
+        long age = roastAge();
+        if (age < 0) return "";
+        int[] w = peakWindow();
+        if (age < w[0]) return "resting";
+        if (age > w[1]) return "past its peak";
+        return "in its window";
+    }
+
+    /** "2 Nov 2026 · day 12, in its window", or "". */
+    public String roastedLabel() {
+        if (roasted <= 0) return "";
+        String d = date(roasted).format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()));
+        return d + " · day " + roastAge() + ", " + freshness();
+    }
+
     /** A fresh bag of the same coffee: the bean and your brew, without the dates. */
     public Bean anotherBag() {
         Bean b = new Bean();
@@ -171,7 +209,7 @@ public final class Bean {
         b.roast = roast; b.notes = notes; b.method = method; b.brewer = brewer;
         b.extras = new LinkedHashMap<>(extras); b.temp = temp; b.grind = grind;
         b.dose = dose; b.water = water; b.time = time; b.myNotes = myNotes; b.rating = rating;
-        b.bag = bag; b.price = price;
+        b.bag = bag; b.price = price; b.photo = photo;
         return b;
     }
 
@@ -313,6 +351,13 @@ public final class Bean {
         o.put("price", price);
         o.put("opened", opened);
         o.put("finishedOn", finishedOn);
+        if (roasted > 0) o.put("roasted", roasted);
+        if (!photo.isEmpty()) o.put("photo", photo);
+        Iterator<String> more = unknown.keys();
+        while (more.hasNext()) {
+            String k = more.next();
+            if (!o.has(k)) o.put(k, unknown.opt(k));
+        }
         JSONArray log = new JSONArray();
         for (Brew b : brews) log.put(b.toJson());
         o.put("brews", log);
@@ -321,8 +366,22 @@ public final class Bean {
         return o;
     }
 
+    /** Every key this version reads; anything else goes into unknown. */
+    private static final java.util.Set<String> KNOWN = new java.util.HashSet<>(java.util.Arrays.asList(
+            "id", "name", "roaster", "url", "origin", "region", "altitude", "process", "variety", "producer",
+            "roast", "notes", "method", "brewer", "extras", "temp", "grind", "dose", "water", "time", "myNotes",
+            "rating", "finished", "bag", "price", "opened", "finishedOn", "roasted", "photo", "brews",
+            "added", "updated"));
+
     public static Bean fromJson(JSONObject o) {
         Bean b = new Bean();
+        Iterator<String> all = o.keys();
+        while (all.hasNext()) {
+            String k = all.next();
+            if (!KNOWN.contains(k)) try { b.unknown.put(k, o.opt(k)); } catch (JSONException ignored) { }
+        }
+        b.roasted = o.optLong("roasted", 0);
+        b.photo = o.optString("photo", "");
         b.id = o.optString("id", b.id);
         if (b.id.isEmpty()) b.id = UUID.randomUUID().toString();
         b.name = o.optString("name", "");
