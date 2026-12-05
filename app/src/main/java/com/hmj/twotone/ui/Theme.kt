@@ -21,6 +21,26 @@ val InkOnPaper = Palette(ink = Color.Black, paper = Color.White)
 val PaperOnInk = Palette(ink = Color.White, paper = Color.Black)
 
 val LocalPalette = staticCompositionLocalOf { InkOnPaper }
+
+/** The two colours to draw with, from the colours setting (and the phone's dark mode if it follows that). */
+@Composable
+fun paletteFor(prefs: com.hmj.twotone.Prefs): Palette {
+    val dark = when (prefs.colours) {
+        1 -> true
+        2 -> androidx.compose.foundation.isSystemInDarkTheme()
+        else -> false
+    }
+    return if (dark) PaperOnInk else InkOnPaper
+}
+
+/**
+ * True on an E-ink phone (the Mudita Kompakt). On other phones the E-ink-only touches are
+ * left out: the black-and-white "clean refresh" flash would only flicker on an LCD or OLED.
+ */
+val isEInkDevice: Boolean by lazy {
+    val who = (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND + " " + android.os.Build.MODEL).lowercase()
+    "mudita" in who || "kompakt" in who
+}
 val LocalTextScale = staticCompositionLocalOf { 1f }
 /** Font for text 17sp and larger. */
 val LocalFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }

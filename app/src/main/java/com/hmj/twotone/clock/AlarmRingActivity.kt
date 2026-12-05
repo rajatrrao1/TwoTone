@@ -59,7 +59,7 @@ class AlarmRingActivity : ComponentActivity() {
         val prefs = Prefs(this)
 
         setContent {
-            val palette = if (prefs.inverted) PaperOnInk else InkOnPaper
+            val palette = com.hmj.twotone.ui.paletteFor(prefs)
             val big = remember { resolveFont(this, prefs.font, FontSlot.LARGE) }
             val smallChoice = if (prefs.font == "unscii16" && com.hmj.twotone.ui.isAssetFontPresent(this, "unscii8")) "unscii8" else prefs.font
             val small = remember { resolveFont(this, smallChoice, FontSlot.LARGE) }

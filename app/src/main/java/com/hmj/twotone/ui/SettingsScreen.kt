@@ -43,7 +43,9 @@ fun SettingsScreen(
         Setting("charging clock", listOf("off", "at night", "always")[prefs.chargingClock.coerceIn(0, 2)]) {
             prefs.setChargingClock((prefs.chargingClock + 1) % 3)
         },
-        Setting("colours", if (prefs.inverted) "white on black" else "black on white") { prefs.setInverted(!prefs.inverted) },
+        Setting("colours", listOf("black on white", "white on black", "like the phone")[prefs.colours.coerceIn(0, 2)]) {
+            prefs.setColours((prefs.colours + 1) % 3)
+        },
         Setting("weather on home", onOff(prefs.showWeather)) { prefs.setShowWeather(!prefs.showWeather) },
         Setting("calendar on home", onOff(prefs.showCalendar)) { prefs.setShowCalendar(!prefs.showCalendar) },
         Setting("weather place", prefs.place?.name?.substringBefore(",") ?: "none", onWeatherPlace),

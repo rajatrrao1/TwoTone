@@ -12,7 +12,7 @@ import com.hmj.twotone.Prefs
  */
 @Composable
 fun LauncherTheme(ctx: Context, prefs: Prefs, resumeTick: Int, content: @Composable () -> Unit) {
-    val palette = if (prefs.inverted) PaperOnInk else InkOnPaper
+    val palette = com.hmj.twotone.ui.paletteFor(prefs)
     val font = remember(prefs.font, prefs.fontStamp) { resolveFont(ctx, prefs.font, FontSlot.LARGE) }
     val smallChoice = if (prefs.font == "unscii16" && isAssetFontPresent(ctx, "unscii8")) "unscii8" else prefs.font
     val small = remember(smallChoice, prefs.fontStamp) { resolveFont(ctx, smallChoice, FontSlot.LARGE) }

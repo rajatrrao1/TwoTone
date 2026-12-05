@@ -1,5 +1,11 @@
 # Changes
 
+## 1.12
+- Colours: black on white, white on black (pure black, so OLED pixels stay off), or like the
+  phone (follows Android's dark mode). Pages open black straight away, without a white flash.
+- Other phones: the E-ink "clean refresh" flash is left out on phones that aren't E-ink, and
+  pages keep clear of camera notches and punch holes. Taller screens simply show more rows.
+
 ## 1.11
 - Weather: a cleaner first page: a large temperature, wind and rain each on their own line,
   and five hours across (with rain in mm) so the times no longer run together.

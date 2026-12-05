@@ -29,6 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.hmj.twotone.calendar.CalEvent
@@ -241,6 +244,8 @@ class MainActivity : ComponentActivity() {
         // Draw edge to edge, and hide Android's status bar before the first frame,
         // so the page never changes size afterwards.
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Paint the window in the page colour straight away, so a black page never starts with a white flash.
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (prefs.darkNow(this)) android.graphics.Color.BLACK else android.graphics.Color.WHITE))
         applyStatusBar()
         notes = NotesStore(this)
         coffee = CoffeeStore(this)
@@ -253,7 +258,7 @@ class MainActivity : ComponentActivity() {
         loadCachedWeather()
 
         setContent {
-            val palette = if (prefs.inverted) PaperOnInk else InkOnPaper
+            val palette = com.hmj.twotone.ui.paletteFor(prefs)
             val scale = TEXT_SIZES[prefs.textSize.coerceIn(0, TEXT_SIZES.lastIndex)].second
             val font = remember(prefs.font, prefs.fontStamp) { resolveFont(this@MainActivity, prefs.font, FontSlot.LARGE) }
             // Next to UNSCII 16, small text uses UNSCII 8 (when its file is there), drawn at 3 × 8 = 24 px.
@@ -287,12 +292,19 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(prefs.ownStatusBar) { applyStatusBar() }
                     LaunchedEffect(com.hmj.twotone.Visible.on) { while (com.hmj.twotone.Visible.on) { updateStatus(); delay(30_000L) } }
                     // Clean refreshes asked for by page turns
-                    com.hmj.twotone.Ghosting.everyTurns = when (prefs.refreshMode) { 2 -> 10; 3 -> 5; else -> 0 }
+                    com.hmj.twotone.Ghosting.everyTurns = if (!com.hmj.twotone.ui.isEInkDevice) 0 else when (prefs.refreshMode) { 2 -> 10; 3 -> 5; else -> 0 }
                     val ghostRequests = com.hmj.twotone.Ghosting.requests.intValue
-                    LaunchedEffect(ghostRequests) { if (ghostRequests > 0) refreshPhase.intValue = 1 }
+                    LaunchedEffect(ghostRequests) { if (ghostRequests > 0 && com.hmj.twotone.ui.isEInkDevice) refreshPhase.intValue = 1 }
 
                     if (showCharging) ChargingScreen(batteryLevel.intValue) { chargingDismissed.value = true }
-                    else androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                    else androidx.compose.foundation.layout.Column(
+                        // Keep clear of a camera notch or punch hole (none on the Kompakt). With Android's
+                        // bar showing, the page already starts below it, so only the sides are kept clear.
+                        Modifier.fillMaxSize().windowInsetsPadding(
+                            if (prefs.ownStatusBar) androidx.compose.foundation.layout.WindowInsets.displayCutout
+                            else androidx.compose.foundation.layout.WindowInsets.displayCutout.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)
+                        )
+                    ) {
                         if (prefs.ownStatusBar) {
                             androidx.compose.foundation.layout.Box {
                                 com.hmj.twotone.ui.LauncherStatusBar(
@@ -917,6 +929,7 @@ class MainActivity : ComponentActivity() {
     private fun colourSystemBars(p: Palette) {
         window.statusBarColor = p.paper.toArgb()
         window.navigationBarColor = p.paper.toArgb()
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(p.paper.toArgb()))
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = p == InkOnPaper
             isAppearanceLightNavigationBars = p == InkOnPaper

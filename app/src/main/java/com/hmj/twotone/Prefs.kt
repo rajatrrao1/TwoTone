@@ -14,7 +14,8 @@ class Prefs(context: Context) {
     private val _pinned = mutableStateOf(
         sp.getString(KEY_PINNED, "").orEmpty().split("|").filter { it.isNotBlank() }
     )
-    private val _inverted = mutableStateOf(sp.getBoolean(KEY_INVERTED, false))
+    // 0 = black on white, 1 = white on black (pure black: also the OLED mode), 2 = like the phone
+    private val _colours = mutableStateOf(sp.getInt(KEY_COLOURS, if (sp.getBoolean(KEY_INVERTED, false)) 1 else 0))
     private val _textSize = mutableStateOf(sp.getInt(KEY_TEXT, 1))
     private val _cleanRefresh = mutableStateOf(sp.getBoolean(KEY_REFRESH, false))
     private val _font = mutableStateOf(sp.getString(KEY_FONT, "mono") ?: "mono")
@@ -131,7 +132,8 @@ class Prefs(context: Context) {
 
     // ---- look --------------------------------------------------------------
 
-    val inverted: Boolean get() = _inverted.value
+    /** 0 = black on white, 1 = white on black, 2 = follows the phone's dark mode. */
+    val colours: Int get() = _colours.value
     /** 0 = small, 1 = medium, 2 = large */
     val textSize: Int get() = _textSize.value
     /** "mono", "sans", "serif", "hand" or "custom" */
@@ -144,7 +146,15 @@ class Prefs(context: Context) {
     /** "pixel", "type" or "cards" */
     val clock: String get() = _clock.value
 
-    fun setInverted(v: Boolean) { _inverted.value = v; sp.edit().putBoolean(KEY_INVERTED, v).apply() }
+    fun setColours(v: Int) { _colours.value = v; sp.edit().putInt(KEY_COLOURS, v).apply() }
+
+    /** Whether pages are white on black right now (for code outside Compose). */
+    fun darkNow(ctx: Context): Boolean = when (colours) {
+        1 -> true
+        2 -> (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        else -> false
+    }
     fun setTextSize(v: Int) { _textSize.value = v; sp.edit().putInt(KEY_TEXT, v).apply() }
     fun setFont(v: String) { _font.value = v; sp.edit().putString(KEY_FONT, v).apply() }
     fun setFontSmall(v: String) { _fontSmall.value = v; sp.edit().putString(KEY_FONT_SMALL, v).apply() }
@@ -202,6 +212,7 @@ class Prefs(context: Context) {
         const val KEY_PINNED = "pinned"
         const val KEY_SECTIONS_ADDED = "sectionsAdded"
         const val KEY_INVERTED = "inverted"
+        const val KEY_COLOURS = "colours"
         const val KEY_TEXT = "textSize"
         const val KEY_REFRESH = "cleanRefresh"
         const val KEY_FONT = "font"
