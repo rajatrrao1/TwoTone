@@ -453,6 +453,7 @@ fun FocusScreen(onBack: () -> Unit) {
             FocusRunning(nowMs, Modifier.weight(1f))
             SolidRule()
             ListRow("full screen", trailing = "also on the lock screen ▸") { openFullScreenTimer(ctx) }
+            ListRow("stay in focus", trailing = "only the timer ▸") { openFullScreenTimer(ctx, stay = true) }
             ListRow("stop", bold = true, trailing = "") { AlarmStore.stopFocus(ctx) }
         } else {
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -469,6 +470,7 @@ fun FocusScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             SolidRule()
             ListRow("start focus", bold = true, trailing = "") { AlarmStore.startFocus(ctx, isBreak = false); openFullScreenTimer(ctx) }
+            ListRow("stay in focus", trailing = "only the timer ▸") { AlarmStore.startFocus(ctx, isBreak = false); openFullScreenTimer(ctx, stay = true) }
             ListRow(if (AlarmStore.nextBreakIsLong()) "take a long break" else "take a break", trailing = "") {
                 AlarmStore.startFocus(ctx, isBreak = true); openFullScreenTimer(ctx)
             }

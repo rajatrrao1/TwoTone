@@ -179,6 +179,11 @@ object AlarmStore {
     /** Go straight on: focus → break → focus…, like a pomodoro timer. */
     var focusAuto by mutableStateOf(true)
         private set
+    /**
+     * Stay-in-focus mode: the full-screen timer holds the phone (screen on, quiet) until it is
+     * left by hand, so breaks and the end of the timer don't switch the quiet off.
+     */
+    var focusStay by mutableStateOf(false)
     /** Focus sessions finished today. */
     var focusDoneToday by mutableStateOf(0)
         private set
@@ -209,7 +214,7 @@ object AlarmStore {
         cancel(ctx, FOCUS_ID)
         focusEndsAt = 0L
         prefs(ctx).edit().putLong("focusEndsAt", 0L).apply()
-        Quiet.off(ctx)
+        if (!focusStay) Quiet.off(ctx)
     }
 
     /** Called when the focus alarm rings. */
@@ -225,7 +230,7 @@ object AlarmStore {
         val wasBreak = focusIsBreak
         focusEndsAt = 0L
         sp.edit().putLong("focusEndsAt", 0L).apply()
-        Quiet.off(ctx)
+        if (!focusStay) Quiet.off(ctx)
         // Pomodoro: the next part starts by itself (the phone still buzzes to say so).
         if (focusAuto) startFocus(ctx, isBreak = !wasBreak)
     }

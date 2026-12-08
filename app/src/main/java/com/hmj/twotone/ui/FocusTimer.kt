@@ -166,9 +166,11 @@ fun FocusRunning(now: Long, modifier: Modifier = Modifier) {
     }
 }
 
-/** Opens the full-screen timer, which also shows over the lock screen. */
-fun openFullScreenTimer(ctx: Context) {
-    ctx.startActivity(Intent(ctx, FocusActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+const val EXTRA_STAY = "stay"
+
+/** Opens the full-screen timer, which also shows over the lock screen. [stay]: only the timer, until left by hand. */
+fun openFullScreenTimer(ctx: Context, stay: Boolean = false) {
+    ctx.startActivity(Intent(ctx, FocusActivity::class.java).putExtra(EXTRA_STAY, stay).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 /**
@@ -187,6 +189,8 @@ class FocusActivity : ComponentActivity() {
         }
         AlarmStore.load(this)
         val prefs = Prefs(this)
+        stay = intent.getBooleanExtra(EXTRA_STAY, false) || AlarmStore.focusStay
+        if (stay) enterStay()
         val sp = getSharedPreferences("twotone_focus", MODE_PRIVATE)
         setContent {
             LauncherTheme(this, prefs, 0) {
@@ -194,11 +198,18 @@ class FocusActivity : ComponentActivity() {
                 val running = AlarmStore.focusEndsAt > System.currentTimeMillis()
                 val now = rememberMinuteClock(AlarmStore.focusEndsAt)
                 val stillRunning = AlarmStore.focusEndsAt > now
-                KeepScreenOn(stillRunning)
+                // In stay mode the screen is on the whole time, until you leave by hand.
+                KeepScreenOn(stillRunning || stay)
+                // Back does nothing in stay mode: leaving is a deliberate hold.
+                androidx.activity.compose.BackHandler(enabled = stay) { }
                 // On the Kompakt the page stays readable with the front light off.
                 LaunchedEffect(lightOff, stillRunning) { setLight(!(lightOff && stillRunning)) }
                 PageColumn {
-                    PageHeader("focus", { finish() })
+                    if (stay) {
+                        BasicText("focus · hold \"leave\" at the bottom to get out", Modifier.fillMaxWidth().padding(14.dp),
+                            style = textStyle(14f).copy(textAlign = TextAlign.Center), maxLines = 1)
+                        SolidRule()
+                    } else PageHeader("focus", { finish() })
                     if (stillRunning || running) {
                         FocusRunning(now, Modifier.weight(1f))
                         SolidRule()
@@ -214,10 +225,47 @@ class FocusActivity : ComponentActivity() {
                         }
                         Spacer(Modifier.weight(1f))
                     }
-                    ListRow("close", trailing = "the timer keeps going") { finish() }
+                    if (stay) {
+                        var armed by remember { mutableStateOf(false) }
+                        ListRow(if (armed) "hold to leave" else "leave", bold = true, trailing = "hold",
+                            onLongPress = { leaveStay() }) { armed = true }
+                    } else {
+                        ListRow("stay in focus", trailing = "only the timer ▸") { stay = true; enterStay(); recreate() }
+                        ListRow("close", trailing = "the timer keeps going") { finish() }
+                    }
                 }
             }
         }
+    }
+
+    private var stay = false
+
+    // Already open (it's a single page) and asked to stay: switch to stay mode.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_STAY, false) && !stay) { enterStay(); recreate() }
+    }
+
+    /**
+     * Only the timer: the bars are hidden, the phone is quiet, the screen stays on, and the app
+     * is pinned where Android allows it (so other apps and notifications can't come up).
+     */
+    private fun enterStay() {
+        AlarmStore.focusStay = true
+        com.hmj.twotone.clock.Quiet.on(this)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+        try { startLockTask() } catch (e: Exception) { }
+    }
+
+    private fun leaveStay() {
+        AlarmStore.focusStay = false
+        try { stopLockTask() } catch (e: Exception) { }
+        // The quiet stays only while a focus part is running.
+        if (!(AlarmStore.focusEndsAt > System.currentTimeMillis() && !AlarmStore.focusIsBreak)) com.hmj.twotone.clock.Quiet.off(this)
+        finish()
     }
 
     private fun setLight(on: Boolean) {

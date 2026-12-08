@@ -1,6 +1,8 @@
 # Changes
 
 ## 1.13
+- Stay in focus: only the timer on screen, bars hidden, phone quiet and screen on, until you
+  hold "leave". Where Android allows it the app is pinned, so nothing else can come up.
 - Focus is now a pomodoro timer drawn like a Time Timer: the time left is a black wedge on a
   60-minute dial. It redraws once a minute and keeps the screen on until it ends.
 - Pomodoro: focus, break, focus… carries on by itself, with a long break after every fourth.
