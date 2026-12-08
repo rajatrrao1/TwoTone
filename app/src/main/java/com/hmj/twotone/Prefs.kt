@@ -21,6 +21,8 @@ class Prefs(context: Context) {
     private val _font = mutableStateOf(sp.getString(KEY_FONT, "mono") ?: "mono")
     private val _fontSmall = mutableStateOf(sp.getString(KEY_FONT_SMALL, "mono") ?: "mono")
     private val _pixelSnap = mutableStateOf(sp.getBoolean(KEY_PIXEL_SNAP, false))
+    // 0 = decide by the phone (E-ink on the Mudita Kompakt), 1 = E-ink, 2 = normal screen
+    private val _screenMode = mutableStateOf(sp.getInt(KEY_SCREEN_MODE, 0))
     private val _fontStamp = mutableStateOf(sp.getLong(KEY_FONT_STAMP, 0L))
     private val _clock = mutableStateOf(sp.getString(KEY_CLOCK, "pixel") ?: "pixel")
     private val _showWeather = mutableStateOf(sp.getBoolean(KEY_SHOW_WEATHER, true))
@@ -158,6 +160,16 @@ class Prefs(context: Context) {
     fun setTextSize(v: Int) { _textSize.value = v; sp.edit().putInt(KEY_TEXT, v).apply() }
     fun setFont(v: String) { _font.value = v; sp.edit().putString(KEY_FONT, v).apply() }
     fun setFontSmall(v: String) { _fontSmall.value = v; sp.edit().putString(KEY_FONT_SMALL, v).apply() }
+    val screenMode: Int get() = _screenMode.value
+    fun setScreenMode(v: Int) { _screenMode.value = v; sp.edit().putInt(KEY_SCREEN_MODE, v).apply() }
+
+    /**
+     * E-ink mode: pixel fonts at their exact pixel sizes (sharp on the Kompakt) and the clean
+     * refresh flash. Normal mode: text sizes follow the phone's own font size setting and
+     * scale smoothly, and nothing flashes.
+     */
+    val eInk: Boolean get() = when (screenMode) { 1 -> true; 2 -> false; else -> com.hmj.twotone.ui.isEInkDevice }
+
     fun setPixelSnap(v: Boolean) { _pixelSnap.value = v; sp.edit().putBoolean(KEY_PIXEL_SNAP, v).apply() }
     fun bumpFontStamp() {
         val v = System.currentTimeMillis()
@@ -223,6 +235,7 @@ class Prefs(context: Context) {
         const val KEY_REFRESH_MODE = "refreshMode"
         const val KEY_FONT_SMALL = "fontSmall"
         const val KEY_PIXEL_SNAP = "pixelSnap"
+        const val KEY_SCREEN_MODE = "screenMode"
         const val KEY_SEEN_SECTIONS = "seenSections"
         const val KEY_FONT_STAMP = "fontStamp"
         const val KEY_CLOCK = "clock"

@@ -9,6 +9,8 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -204,12 +206,10 @@ class FocusActivity : ComponentActivity() {
                 androidx.activity.compose.BackHandler(enabled = stay) { }
                 // On the Kompakt the page stays readable with the front light off.
                 LaunchedEffect(lightOff, stillRunning) { setLight(!(lightOff && stillRunning)) }
-                PageColumn {
-                    if (stay) {
-                        BasicText("focus · hold \"leave\" at the bottom to get out", Modifier.fillMaxWidth().padding(14.dp),
-                            style = textStyle(14f).copy(textAlign = TextAlign.Center), maxLines = 1)
-                        SolidRule()
-                    } else PageHeader("focus", { finish() })
+                if (stay) {
+                    StayPage(now, stillRunning, lightOff, onLight = { lightOff = !lightOff; sp.edit().putBoolean("lightOff", lightOff).apply() })
+                } else PageColumn {
+                    PageHeader("focus", { finish() })
                     if (stillRunning || running) {
                         FocusRunning(now, Modifier.weight(1f))
                         SolidRule()
@@ -225,14 +225,43 @@ class FocusActivity : ComponentActivity() {
                         }
                         Spacer(Modifier.weight(1f))
                     }
-                    if (stay) {
-                        var armed by remember { mutableStateOf(false) }
-                        ListRow(if (armed) "hold to leave" else "leave", bold = true, trailing = "hold",
-                            onLongPress = { leaveStay() }) { armed = true }
+                    ListRow("stay in focus", trailing = "only the timer ▸") { stay = true; enterStay(); recreate() }
+                    ListRow("close", trailing = "the timer keeps going") { finish() }
+                }
+            }
+        }
+    }
+
+    /**
+     * Stay mode: the dial and nothing else. Holding anywhere brings up leave, stop and the
+     * light for a few seconds; then it's only the dial again.
+     */
+    @Composable
+    private fun StayPage(now: Long, running: Boolean, lightOff: Boolean, onLight: () -> Unit) {
+        val p = LocalPalette.current
+        var controls by remember { mutableStateOf(false) }
+        LaunchedEffect(controls) { if (controls) { delay(8_000); controls = false } }
+        Box(
+            Modifier.fillMaxSize().background(p.paper)
+                .press(onLongPress = { controls = true }) { if (controls) controls = false },
+            contentAlignment = Alignment.Center
+        ) {
+            if (running) {
+                TimeTimerDial(AlarmStore.focusEndsAt - now, AlarmStore.focusTotalMs, Modifier.fillMaxWidth().padding(28.dp))
+            } else {
+                // Between parts (pomodoro off): an empty dial until the next one starts.
+                TimeTimerDial(0, 25 * 60_000L, Modifier.fillMaxWidth().padding(28.dp))
+            }
+            if (controls) {
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(p.paper)) {
+                    SolidRule()
+                    if (!running) {
+                        ListRow("start focus", trailing = "") { AlarmStore.startFocus(this@FocusActivity, isBreak = false); controls = false }
                     } else {
-                        ListRow("stay in focus", trailing = "only the timer ▸") { stay = true; enterStay(); recreate() }
-                        ListRow("close", trailing = "the timer keeps going") { finish() }
+                        ListRow("stop the timer", trailing = "") { AlarmStore.stopFocus(this@FocusActivity); controls = false }
                     }
+                    ListRow(if (lightOff) "light: off while it runs" else "light: as the phone's", trailing = "change") { onLight() }
+                    ListRow("hold to leave", bold = true, trailing = "", onLongPress = { leaveStay() }) { }
                 }
             }
         }

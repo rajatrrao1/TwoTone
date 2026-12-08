@@ -273,7 +273,8 @@ class MainActivity : ComponentActivity() {
                 LocalFontFamily provides font,
                 LocalSmallFontFamily provides smallFont,
                 LocalOwnStatusBar provides prefs.ownStatusBar,
-                LocalPixelGrids provides PixelGrids(
+                // Normal screens: no pixel sizes, so text follows the phone's font size and fits.
+                LocalPixelGrids provides if (!prefs.eInk) PixelGrids(0f, 0f) else PixelGrids(
                     large = pixelGrid(prefs.font, FontSlot.LARGE, prefs.pixelSnap),
                     small = pixelGrid(smallChoice, FontSlot.LARGE, prefs.pixelSnap)
                 ),
@@ -292,9 +293,9 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(prefs.ownStatusBar) { applyStatusBar() }
                     LaunchedEffect(com.hmj.twotone.Visible.on) { while (com.hmj.twotone.Visible.on) { updateStatus(); delay(30_000L) } }
                     // Clean refreshes asked for by page turns
-                    com.hmj.twotone.Ghosting.everyTurns = if (!com.hmj.twotone.ui.isEInkDevice) 0 else when (prefs.refreshMode) { 2 -> 10; 3 -> 5; else -> 0 }
+                    com.hmj.twotone.Ghosting.everyTurns = if (!prefs.eInk) 0 else when (prefs.refreshMode) { 2 -> 10; 3 -> 5; else -> 0 }
                     val ghostRequests = com.hmj.twotone.Ghosting.requests.intValue
-                    LaunchedEffect(ghostRequests) { if (ghostRequests > 0 && com.hmj.twotone.ui.isEInkDevice) refreshPhase.intValue = 1 }
+                    LaunchedEffect(ghostRequests) { if (ghostRequests > 0 && prefs.eInk) refreshPhase.intValue = 1 }
 
                     if (showCharging) ChargingScreen(batteryLevel.intValue) { chargingDismissed.value = true }
                     else androidx.compose.foundation.layout.Column(

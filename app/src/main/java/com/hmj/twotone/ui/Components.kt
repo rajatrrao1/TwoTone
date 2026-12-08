@@ -83,6 +83,39 @@ fun Modifier.press(
 @ReadOnlyComposable
 fun rowHeight(size: Float = 20f): Dp = with(LocalDensity.current) { textStyle(size).fontSize.toDp() * 1.2f } + 22.dp
 
+/**
+ * One line of text that shrinks to fit its width instead of being cut off: first by whole
+ * pixel-font steps where that stays readable, then a little at a time, down to about two
+ * thirds of its size. Only past that does it end in "…".
+ */
+@Composable
+fun FitText(text: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = LocalDensity.current
+    val grids = LocalPixelGrids.current
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
+        val maxPx = constraints.maxWidth
+        val fitted = remember(text, style, maxPx) {
+            if (maxPx == androidx.compose.ui.unit.Constraints.Infinity || text.isEmpty()) style else {
+                val start = with(density) { style.fontSize.toPx() }
+                val grid = if (style.fontFamily == null) 0f else maxOf(grids.large, grids.small)
+                var px = start
+                var s = style
+                var tries = 0
+                while (measurer.measure(text, s, softWrap = false, maxLines = 1).size.width > maxPx && tries < 12) {
+                    val byGrid = px - grid
+                    px = if (grid > 0f && byGrid >= start * 0.7f) byGrid else px * 0.92f
+                    if (px < start * 0.62f) break
+                    s = style.copy(fontSize = with(density) { px.toSp() })
+                    tries++
+                }
+                s
+            }
+        }
+        BasicText(text, style = fitted, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** Full-page background used by every screen. */
 @Composable
 fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
@@ -123,16 +156,9 @@ fun ListRow(
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        BasicText(label, Modifier.weight(1f), style = labelStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        FitText(label, labelStyle, Modifier.weight(1f))
         if (trailing.isNotEmpty()) {
-            BasicText(
-                trailing,
-                Modifier.padding(start = 10.dp).widthIn(max = 170.dp),
-                style = textStyle(15f, color = fg),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
+            FitText(trailing, textStyle(15f, color = fg), Modifier.padding(start = 10.dp).widthIn(max = 170.dp))
         }
     }
 }
@@ -141,7 +167,7 @@ fun ListRow(
 @Composable
 fun TextRow(text: String, bold: Boolean = false, size: Float = 17f) {
     Box(Modifier.fillMaxWidth().height(rowHeight()).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
-        BasicText(text, style = textStyle(size, bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(text, textStyle(size, bold))
     }
 }
 
@@ -358,9 +384,9 @@ fun SectionBar(title: String, trailing: String = "", onPress: (() -> Unit)? = nu
         (if (onPress != null) base.press(onPress = onPress) else base).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        BasicText(title, Modifier.weight(1f), style = textStyle(18f, bold = true, color = p.paper, fixed = true), maxLines = 1, softWrap = false)
+        FitText(title, textStyle(18f, bold = true, color = p.paper, fixed = true), Modifier.weight(1f))
         if (trailing.isNotEmpty()) {
-            BasicText(trailing, style = textStyle(15f, color = p.paper, fixed = true), maxLines = 1, softWrap = false)
+            FitText(trailing, textStyle(15f, color = p.paper, fixed = true), Modifier.padding(start = 8.dp).widthIn(max = 180.dp))
         }
     }
 }

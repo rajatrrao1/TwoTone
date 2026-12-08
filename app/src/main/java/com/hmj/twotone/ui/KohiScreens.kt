@@ -4,6 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -439,14 +443,45 @@ private fun CompassPage(
 
 @Composable
 private fun KohiField(label: String, value: String, onChange: (String) -> Unit) {
-    val palette = LocalPalette.current
-    Row(Modifier.fillMaxWidth().height(rowHeight()).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(label, Modifier.width(110.dp), style = textStyle(14f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        androidx.compose.foundation.text.BasicTextField(
-            value = value, onValueChange = { onChange(it.replace("\n", "")) }, singleLine = true,
-            textStyle = textStyle(18f), cursorBrush = androidx.compose.ui.graphics.SolidColor(palette.ink),
-            modifier = Modifier.weight(1f)
-        )
+    // The field opens its own small page at the top of the screen to type in. Typing inside the
+    // paged list didn't work well: the keyboard covered the lower rows, or the box lost focus.
+    var editing by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().height(rowHeight()).press { editing = true }.padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FitText(label, textStyle(14f), Modifier.width(110.dp))
+        FitText(value.ifEmpty { "—" }, textStyle(18f, bold = value.isNotEmpty()), Modifier.weight(1f))
+    }
+    if (editing) KohiEditor(label, value, onChange) { editing = false }
+}
+
+/** A plain page for typing one value: label, the box (focused, keyboard up), and done. */
+@Composable
+private fun KohiEditor(label: String, value: String, onChange: (String) -> Unit, onDone: () -> Unit) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDone,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        val palette = LocalPalette.current
+        val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+        var text by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))) }
+        Column(Modifier.fillMaxSize().background(palette.paper).statusBarsPadding()) {
+            SectionBar(label)
+            androidx.compose.foundation.text.BasicTextField(
+                value = text,
+                onValueChange = { v -> val clean = v.copy(text = v.text.replace("\n", "")); text = clean; onChange(clean.text) },
+                singleLine = true,
+                textStyle = textStyle(22f),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(palette.ink),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone() }),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp).focusRequester(focus)
+            )
+            SolidRule()
+            ListRow("done", bold = true, trailing = "") { onDone() }
+        }
+        LaunchedEffect(Unit) { focus.requestFocus() }
     }
 }
 

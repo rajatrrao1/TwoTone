@@ -67,7 +67,7 @@ class AlarmRingActivity : ComponentActivity() {
                 LocalPalette provides palette,
                 LocalFontFamily provides big,
                 LocalSmallFontFamily provides small,
-                LocalPixelGrids provides PixelGrids(
+                LocalPixelGrids provides if (!prefs.eInk) PixelGrids(0f, 0f) else PixelGrids(
                     pixelGrid(prefs.font, FontSlot.LARGE, prefs.pixelSnap),
                     pixelGrid(smallChoice, FontSlot.LARGE, prefs.pixelSnap)
                 )

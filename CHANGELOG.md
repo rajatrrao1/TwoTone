@@ -1,5 +1,13 @@
 # Changes
 
+## 1.14
+- Stay in focus shows only the dial. Hold anywhere for leave, stop and the light.
+- Text no longer gets cut off in rows, headings and section bars: a line that's too long
+  shrinks a little to fit.
+- Screen: e-ink or normal (auto by phone). E-ink keeps the sharp pixel sizes and the clean
+  refresh; normal follows the phone's own font size and never flashes.
+- Coffee: typing works. Tapping a field opens a small page at the top to type in.
+
 ## 1.13
 - Stay in focus: only the timer on screen, bars hidden, phone quiet and screen on, until you
   hold "leave". Where Android allows it the app is pinned, so nothing else can come up.

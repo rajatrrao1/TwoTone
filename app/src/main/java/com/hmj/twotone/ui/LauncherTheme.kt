@@ -24,7 +24,7 @@ fun LauncherTheme(ctx: Context, prefs: Prefs, resumeTick: Int, content: @Composa
         LocalSmallFontFamily provides small,
         LocalOwnStatusBar provides false,
         LocalResumeTick provides resumeTick,
-        LocalPixelGrids provides PixelGrids(
+        LocalPixelGrids provides if (!prefs.eInk) PixelGrids(0f, 0f) else PixelGrids(
             pixelGrid(prefs.font, FontSlot.LARGE, prefs.pixelSnap),
             pixelGrid(smallChoice, FontSlot.LARGE, prefs.pixelSnap)
         )

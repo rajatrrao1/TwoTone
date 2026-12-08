@@ -33,6 +33,11 @@ fun SettingsScreen(
         Setting("status bar", if (prefs.ownStatusBar) "launcher's" else "android's", onStatusBar),
         Setting("e-ink", "▸", onEink),
         Setting("backup", "▸", onBackup),
+        Setting("screen", when (prefs.screenMode) {
+            1 -> "e-ink"
+            2 -> "normal"
+            else -> (if (isEInkDevice) "e-ink" else "normal") + " (auto)"
+        }) { prefs.setScreenMode((prefs.screenMode + 1) % 3) },
         Setting("font", fontLabel(prefs.font)) { onFonts(FontSlot.LARGE) },
         Setting("your font file is a pixel font", onOff(prefs.pixelSnap)) { prefs.setPixelSnap(!prefs.pixelSnap) },
         Setting("text size", sizes[prefs.textSize.coerceIn(0, sizes.lastIndex)]) { prefs.setTextSize((prefs.textSize + 1) % sizes.size) },
