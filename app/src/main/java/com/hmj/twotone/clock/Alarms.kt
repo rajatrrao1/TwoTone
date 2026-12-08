@@ -92,6 +92,9 @@ object AlarmStore {
         focusSilence = sp.getBoolean("focusSilence", true)
         focusEndsAt = sp.getLong("focusEndsAt", 0L).takeIf { it > System.currentTimeMillis() } ?: 0L
         focusIsBreak = sp.getBoolean("focusIsBreak", false)
+        focusTotalMs = sp.getLong("focusTotalMs", 25 * 60_000L)
+        longBreakMinutes = sp.getInt("longBreakMinutes", 15)
+        focusAuto = sp.getBoolean("focusAuto", true)
         focusDoneToday = if (sp.getString("focusDay", "") == java.time.LocalDate.now().toString()) sp.getInt("focusDone", 0) else 0
         soundUri = sp.getString("sound", null)
     }
@@ -167,19 +170,37 @@ object AlarmStore {
         private set
     var focusSilence by mutableStateOf(true)
         private set
+    /** How long the running focus or break was set for (the full dial). */
+    var focusTotalMs by mutableStateOf(25 * 60_000L)
+        private set
+    /** Every fourth break is a long one. */
+    var longBreakMinutes by mutableStateOf(15)
+        private set
+    /** Go straight on: focus → break → focus…, like a pomodoro timer. */
+    var focusAuto by mutableStateOf(true)
+        private set
     /** Focus sessions finished today. */
     var focusDoneToday by mutableStateOf(0)
         private set
 
     fun setFocusMinutes(ctx: Context, m: Int) { focusMinutes = m; prefs(ctx).edit().putInt("focusMinutes", m).apply() }
     fun setBreakMinutes(ctx: Context, m: Int) { breakMinutes = m; prefs(ctx).edit().putInt("breakMinutes", m).apply() }
+    fun setLongBreakMinutes(ctx: Context, m: Int) { longBreakMinutes = m; prefs(ctx).edit().putInt("longBreakMinutes", m).apply() }
+    fun setFocusAuto(ctx: Context, v: Boolean) { focusAuto = v; prefs(ctx).edit().putBoolean("focusAuto", v).apply() }
+
+    /** The next break is the long one after every fourth focus. */
+    fun nextBreakIsLong(): Boolean = focusDoneToday > 0 && focusDoneToday % 4 == 0
+
     fun setFocusSilence(ctx: Context, v: Boolean) { focusSilence = v; prefs(ctx).edit().putBoolean("focusSilence", v).apply() }
 
     /** Starts focus (or a break). Focus can quieten the phone until it ends. */
     fun startFocus(ctx: Context, isBreak: Boolean) {
         focusIsBreak = isBreak
-        focusEndsAt = System.currentTimeMillis() + (if (isBreak) breakMinutes else focusMinutes) * 60_000L
-        prefs(ctx).edit().putLong("focusEndsAt", focusEndsAt).putBoolean("focusIsBreak", isBreak).apply()
+        val minutes = if (!isBreak) focusMinutes else if (nextBreakIsLong()) longBreakMinutes else breakMinutes
+        focusTotalMs = minutes * 60_000L
+        focusEndsAt = System.currentTimeMillis() + focusTotalMs
+        prefs(ctx).edit().putLong("focusEndsAt", focusEndsAt).putBoolean("focusIsBreak", isBreak)
+            .putLong("focusTotalMs", focusTotalMs).apply()
         if (!isBreak && focusSilence) Quiet.on(ctx)
         setAt(ctx, FOCUS_ID, focusEndsAt, if (isBreak) "break's over" else "focus done", RING_VIBRATE)
     }
@@ -201,9 +222,12 @@ object AlarmStore {
             sp.edit().putString("focusDay", today).putInt("focusDone", n).apply()
             focusDoneToday = n
         }
+        val wasBreak = focusIsBreak
         focusEndsAt = 0L
         sp.edit().putLong("focusEndsAt", 0L).apply()
         Quiet.off(ctx)
+        // Pomodoro: the next part starts by itself (the phone still buzzes to say so).
+        if (focusAuto) startFocus(ctx, isBreak = !wasBreak)
     }
 
     fun snooze(ctx: Context, label: String, ring: Int) =

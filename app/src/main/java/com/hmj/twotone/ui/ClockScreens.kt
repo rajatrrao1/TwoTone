@@ -441,40 +441,40 @@ fun AddPlaceScreen(onBack: () -> Unit) {
 fun FocusScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { AlarmStore.load(ctx) }
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val nowMs = rememberMinuteClock(AlarmStore.focusEndsAt)
     val running = AlarmStore.focusEndsAt > nowMs
-    LaunchedEffect(running, com.hmj.twotone.Visible.on) {
-        while (running && com.hmj.twotone.Visible.on) { nowMs = System.currentTimeMillis(); delay(1_000) }
-        nowMs = System.currentTimeMillis()
-    }
+    // Like a Time Timer: the screen stays on until the timer ends, and changes once a minute.
+    KeepScreenOn(running)
     val dnd = remember(LocalResumeTick.current) { com.hmj.twotone.clock.Quiet.canUseDnd(ctx) }
 
     PageColumn {
         PageHeader("focus", onBack)
         if (running) {
-            Box(Modifier.fillMaxWidth().padding(vertical = 26.dp), contentAlignment = Alignment.Center) {
-                PixelText(duration(AlarmStore.focusEndsAt - nowMs), cell = 10.dp)
-            }
-            BasicText(
-                if (AlarmStore.focusIsBreak) "break" else "focusing" + if (AlarmStore.focusSilence) " · phone quiet" else "",
-                Modifier.fillMaxWidth(), style = textStyle(18f).copy(textAlign = TextAlign.Center), maxLines = 1
-            )
-            Spacer(Modifier.height(14.dp))
-            ListRow("stop", bold = true, trailing = "") { AlarmStore.stopFocus(ctx); nowMs = System.currentTimeMillis() }
+            FocusRunning(nowMs, Modifier.weight(1f))
+            SolidRule()
+            ListRow("full screen", trailing = "also on the lock screen ▸") { openFullScreenTimer(ctx) }
+            ListRow("stop", bold = true, trailing = "") { AlarmStore.stopFocus(ctx) }
         } else {
-            val p = LocalPalette.current
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 TimeStepper(AlarmStore.focusMinutes.toString(), onUp = { AlarmStore.setFocusMinutes(ctx, (AlarmStore.focusMinutes + 5).coerceAtMost(180)) },
                     onDown = { AlarmStore.setFocusMinutes(ctx, (AlarmStore.focusMinutes - 5).coerceAtLeast(5)) })
-                Spacer(Modifier.width(24.dp))
+                Spacer(Modifier.width(18.dp))
                 TimeStepper(AlarmStore.breakMinutes.toString(), onUp = { AlarmStore.setBreakMinutes(ctx, (AlarmStore.breakMinutes + 1).coerceAtMost(60)) },
                     onDown = { AlarmStore.setBreakMinutes(ctx, (AlarmStore.breakMinutes - 1).coerceAtLeast(1)) })
+                Spacer(Modifier.width(18.dp))
+                TimeStepper(AlarmStore.longBreakMinutes.toString(), onUp = { AlarmStore.setLongBreakMinutes(ctx, (AlarmStore.longBreakMinutes + 5).coerceAtMost(60)) },
+                    onDown = { AlarmStore.setLongBreakMinutes(ctx, (AlarmStore.longBreakMinutes - 5).coerceAtLeast(5)) })
             }
-            BasicText("focus minutes · break minutes", Modifier.fillMaxWidth(), style = textStyle(13f).copy(textAlign = TextAlign.Center), maxLines = 1)
+            BasicText("focus · break · long break (minutes)", Modifier.fillMaxWidth(), style = textStyle(13f).copy(textAlign = TextAlign.Center), maxLines = 1)
             Spacer(Modifier.height(8.dp))
             SolidRule()
-            ListRow("start focus", bold = true, trailing = "") { AlarmStore.startFocus(ctx, isBreak = false); nowMs = System.currentTimeMillis() }
-            ListRow("take a break", trailing = "") { AlarmStore.startFocus(ctx, isBreak = true); nowMs = System.currentTimeMillis() }
+            ListRow("start focus", bold = true, trailing = "") { AlarmStore.startFocus(ctx, isBreak = false); openFullScreenTimer(ctx) }
+            ListRow(if (AlarmStore.nextBreakIsLong()) "take a long break" else "take a break", trailing = "") {
+                AlarmStore.startFocus(ctx, isBreak = true); openFullScreenTimer(ctx)
+            }
+            ListRow("pomodoro", trailing = bracket(if (AlarmStore.focusAuto) "on: carries on" else "off: one at a time")) {
+                AlarmStore.setFocusAuto(ctx, !AlarmStore.focusAuto)
+            }
             ListRow("quiet the phone", trailing = bracket(if (AlarmStore.focusSilence) (if (dnd) "do not disturb" else "vibrate") else "off")) {
                 AlarmStore.setFocusSilence(ctx, !AlarmStore.focusSilence)
             }
@@ -486,7 +486,7 @@ fun FocusScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        if (!running) Spacer(Modifier.weight(1f))
         FooterLine(if (AlarmStore.focusDoneToday == 1) "1 focus done today" else "${AlarmStore.focusDoneToday} focus done today")
     }
 }

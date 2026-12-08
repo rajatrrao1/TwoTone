@@ -91,6 +91,15 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- The focus timer on its own, also over the lock screen -->
+        <activity
+            android:name=".ui.FocusActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity="com.hmj.twotone.focus" />
+
         <activity
             android:name=".clock.AlarmRingActivity"
             android:exported="false"

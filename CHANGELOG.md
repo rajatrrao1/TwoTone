@@ -1,5 +1,12 @@
 # Changes
 
+## 1.13
+- Focus is now a pomodoro timer drawn like a Time Timer: the time left is a black wedge on a
+  60-minute dial. It redraws once a minute and keeps the screen on until it ends.
+- Pomodoro: focus, break, focus… carries on by itself, with a long break after every fourth.
+- Full screen: starting focus opens the timer on its own page, which also shows over the
+  lock screen. The front light can be switched off while it runs.
+
 ## 1.12
 - Colours: black on white, white on black (pure black, so OLED pixels stay off), or like the
   phone (follows Android's dark mode). Pages open black straight away, without a white flash.
