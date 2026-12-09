@@ -26,7 +26,9 @@ data class Palette(
     val dark: Color = ink,
     val light: Color = paper,
     val accent: Color = ink,
-    val colourPictures: Boolean = false
+    val colourPictures: Boolean = false,
+    /** 1, 2 or 8: how finely things are drawn. 1-bit keeps hard pixels; 2- and 8-bit smooth them. */
+    val depth: Int = 1
 ) {
     /** Two or more tones between ink and paper (2-bit and 8-bit). */
     val hasGreys: Boolean get() = dark != ink || light != paper
@@ -58,8 +60,8 @@ fun buildPalette(themeId: String, depth: Int, dark: Boolean): Palette {
     if (dark) { val a = ink; ink = paper; paper = a; val b = d; d = l; l = b }
     return when (depth) {
         1 -> Palette(ink, paper)
-        2 -> Palette(ink, paper, d, l)
-        else -> Palette(ink, paper, d, l, accent = Color(t.accent), colourPictures = true)
+        2 -> Palette(ink, paper, d, l, depth = 2)
+        else -> Palette(ink, paper, d, l, accent = Color(t.accent), colourPictures = true, depth = 8)
     }
 }
 

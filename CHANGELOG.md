@@ -1,5 +1,13 @@
 # Changes
 
+## 1.18
+- Depth now sets how fine everything is drawn, not only the colours. 1-bit: sharp pixel text,
+  chunky icons and pictures in two colours. 2-bit: smooth text, icons drawn finer, pictures
+  with twice the dots in four tones. 8-bit: as 2-bit, with colour and the finest pictures.
+  (This replaces the screen e-ink/normal setting; "normal" carries on as 2-bit.)
+- Status bar taps open Android's own panels again: left for notifications, right for quick
+  settings. Hold for Two Tone's status page.
+
 ## 1.17
 - Themes: on an E-ink screen only black and white, paper and terminal are offered. The
   coloured ones turned the Kompakt's screen black (green "paper" shows as black there).

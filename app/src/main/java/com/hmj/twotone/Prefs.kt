@@ -146,7 +146,9 @@ class Prefs(context: Context) {
     // ---- look --------------------------------------------------------------
 
     private val _theme = mutableStateOf(sp.getString(KEY_THEME, "classic") ?: "classic")
-    private val _depth = mutableStateOf(sp.getInt(KEY_DEPTH, 1))
+    // Smooth text was the "normal" screen setting; it now comes with 2-bit, so someone who had
+    // chosen it (or never chose) starts at 2-bit, and only an explicit pixel choice stays 1-bit.
+    private val _depth = mutableStateOf(sp.getInt(KEY_DEPTH, if (sp.getInt(KEY_SCREEN_MODE, 0) == 1) 1 else 2))
     /** The colour scheme (see THEMES). */
     val theme: String get() = _theme.value
     fun setTheme(v: String) { _theme.value = v; sp.edit().putString(KEY_THEME, v).apply() }
@@ -188,8 +190,8 @@ class Prefs(context: Context) {
      * refresh flash. Normal mode: text sizes follow the phone's own font size setting and
      * scale smoothly, and nothing flashes.
      */
-    // Smooth text reads better, the Kompakt included, so that is the default everywhere now.
-    val eInk: Boolean get() = screenMode == 1
+    /** Sharp pixel-sized text goes with 1-bit; 2- and 8-bit use smooth text. */
+    val eInk: Boolean get() = depth == 1
 
     fun setPixelSnap(v: Boolean) { _pixelSnap.value = v; sp.edit().putBoolean(KEY_PIXEL_SNAP, v).apply() }
     fun bumpFontStamp() {

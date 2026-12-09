@@ -33,11 +33,6 @@ fun SettingsScreen(
         Setting("status bar", if (prefs.ownStatusBar) "launcher's" else "android's", onStatusBar),
         Setting("e-ink", "▸", onEink),
         Setting("backup", "▸", onBackup),
-        Setting("screen", when (prefs.screenMode) {
-            1 -> "e-ink"
-            2 -> "normal"
-            else -> "normal"
-        }) { prefs.setScreenMode(if (prefs.eInk) 2 else 1) },
         Setting("font", fontLabel(prefs.font)) { onFonts(FontSlot.LARGE) },
         Setting("your font file is a pixel font", onOff(prefs.pixelSnap)) { prefs.setPixelSnap(!prefs.pixelSnap) },
         Setting("text size", sizes[prefs.textSize.coerceIn(0, sizes.lastIndex)]) { prefs.setTextSize((prefs.textSize + 1) % sizes.size) },
@@ -57,7 +52,7 @@ fun SettingsScreen(
             val i = list.indexOfFirst { it.id == prefs.theme }
             prefs.setTheme(list[(i + 1) % list.size].id)
         },
-        Setting("depth", when (prefs.depth) { 2 -> "2-bit · four tones"; 8 -> "8-bit · four tones and colour"; else -> "1-bit · two colours" }) {
+        Setting("depth", when (prefs.depth) { 2 -> "2-bit · smooth, four tones"; 8 -> "8-bit · smooth, colour"; else -> "1-bit · pixels, two colours" }) {
             prefs.setDepth(when (prefs.depth) { 1 -> 2; 2 -> 8; else -> 1 })
         },
         Setting("weather on home", onOff(prefs.showWeather)) { prefs.setShowWeather(!prefs.showWeather) },
