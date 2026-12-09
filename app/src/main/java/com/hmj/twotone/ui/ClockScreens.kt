@@ -440,7 +440,12 @@ fun AddPlaceScreen(onBack: () -> Unit) {
 @Composable
 fun FocusScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
-    LaunchedEffect(Unit) { AlarmStore.load(ctx) }
+    LaunchedEffect(Unit) {
+        AlarmStore.load(ctx)
+        // Coming into focus while a timer runs: straight to the full-screen clock. (Only when
+        // the page is opened, not when coming back to it after leaving the clock.)
+        if (AlarmStore.focusEndsAt > System.currentTimeMillis()) openFullScreenTimer(ctx)
+    }
     val nowMs = rememberMinuteClock(AlarmStore.focusEndsAt)
     val running = AlarmStore.focusEndsAt > nowMs
     // Like a Time Timer: the screen stays on until the timer ends, and changes once a minute.

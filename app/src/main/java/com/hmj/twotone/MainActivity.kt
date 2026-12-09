@@ -779,6 +779,9 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         when {
             intent == null -> Unit
+            // Home pressed while the focus clock is held: straight back to the clock.
+            intent.hasCategory(Intent.CATEGORY_HOME) && com.hmj.twotone.clock.AlarmStore.clockHeld(this) ->
+                com.hmj.twotone.ui.openFullScreenTimer(this)
             intent.action == ACTION_OPEN_MUSIC -> { goHome(); push(Page.Music) }
             intent.action == ACTION_OPEN_CLOCK -> { goHome(); push(Page.Clock) }
             // "Share → Two Tone" from a browser: read the page as text

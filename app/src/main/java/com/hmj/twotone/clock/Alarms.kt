@@ -184,6 +184,13 @@ object AlarmStore {
      * left by hand, so breaks and the end of the timer don't switch the quiet off.
      */
     var focusStay by mutableStateOf(false)
+
+    /**
+     * The full-screen clock is up and hasn't been left (by holding back): pressing home goes
+     * straight back to it. Kept on disk, so it holds across a restart of the app.
+     */
+    fun clockHeld(ctx: Context): Boolean = prefs(ctx).getBoolean("clockHeld", false)
+    fun setClockHeld(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("clockHeld", v).apply() }
     /** Focus sessions finished today. */
     var focusDoneToday by mutableStateOf(0)
         private set
