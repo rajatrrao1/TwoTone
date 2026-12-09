@@ -1,5 +1,15 @@
 # Changes
 
+## 1.16
+- Quick settings are tiles now, like Android's but in pixel style: wi-fi, mobile data,
+  bluetooth, sound, do not disturb, torch, brightness, airplane, location, battery saver,
+  hotspot, battery, next alarm, notifications, dark mode and settings. Choose which with
+  "choose tiles". Tap to switch (or open the setting), hold for the full setting.
+- Theme and depth, like 1bit: themes black and white, handheld green, old phone, paper and
+  terminal; depth 1-bit (two colours), 2-bit (four flat tones, pictures keep more light) or
+  8-bit (four tones, a colour for what's selected, pictures in colour).
+- Wi-fi icon drawn smoothly; notification list rows no longer cut off.
+
 ## 1.15
 - Status bar: battery percentage can be shown next to the battery (settings › status bar).
 - Status bar: tap the left or middle for Two Tone's notifications, the right (the icons) for

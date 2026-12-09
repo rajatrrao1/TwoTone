@@ -240,7 +240,7 @@ fun LauncherStatusBar(
                     else -> Unit
                 }
                 if ("bluetooth" in items && status.bluetooth) PixelGrid(if (status.bluetoothAudio) ICON_BT_AUDIO else ICON_BT, cell = 2.dp)
-                if ("wifi" in items && status.wifi) PixelGrid(wifiIcon(status.wifiLevel), cell = 2.dp)
+                if ("wifi" in items && status.wifi) WifiIcon(status.wifiLevel)
                 if ("mobile" in items && !status.airplane) SignalIcon(status.mobileLevel)
                 if ("batterypercent" in items && status.battery >= 0) {
                     BasicText("${status.battery}%", style = small, maxLines = 1, softWrap = false)
@@ -278,6 +278,33 @@ fun LauncherStatusBar(
             }
         }
         SolidRule(thickness = 2.dp)
+    }
+}
+
+/**
+ * Wi-fi: a dot and three arcs, solid up to the signal level and thin above it. Smooth
+ * curves rather than pixel steps.
+ */
+@Composable
+fun WifiIcon(level: Int) {
+    val p = LocalPalette.current
+    Canvas(Modifier.width(18.dp).height(13.dp)) {
+        val cx = size.width / 2f
+        val bottom = size.height
+        val strong = kotlin.math.max(1.5f, 1.8.dp.toPx())
+        val faint = kotlin.math.max(1f, 0.8.dp.toPx())
+        // The dot at the bottom always shows: wi-fi is on.
+        drawCircle(p.ink, strong * 1.1f, Offset(cx, bottom - strong * 1.1f))
+        for (arc in 1..3) {
+            val r = size.height * (0.32f + 0.3f * (arc - 1))
+            val on = arc <= level.coerceIn(0, 4).let { if (it >= 4) 3 else it }
+            val w = if (on) strong else faint
+            drawArc(
+                p.ink, startAngle = 225f, sweepAngle = 90f, useCenter = false,
+                topLeft = Offset(cx - r, bottom - r - strong), size = Size(r * 2, r * 2),
+                style = Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            )
+        }
     }
 }
 

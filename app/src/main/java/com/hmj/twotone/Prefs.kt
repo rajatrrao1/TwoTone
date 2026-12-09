@@ -122,6 +122,17 @@ class Prefs(context: Context) {
     fun setOwnStatusBar(v: Boolean) { _ownStatusBar.value = v; sp.edit().putBoolean(KEY_OWN_STATUS_BAR, v).apply() }
 
     /** Which icons the launcher's status bar shows (see StatusBar.kt for the names). */
+    private val _qsTiles = mutableStateOf(
+        sp.getString(KEY_QS_TILES, null)?.split(',')?.filter { it.isNotBlank() }
+            ?: listOf("wifi", "data", "bluetooth", "sound", "dnd", "torch", "brightness", "airplane", "battery", "alarm", "dark", "settings")
+    )
+    /** The quick-settings tiles you chose, in order. */
+    val qsTiles: List<String> get() = _qsTiles.value
+    fun toggleQsTile(id: String) {
+        _qsTiles.value = if (id in qsTiles) qsTiles - id else qsTiles + id
+        sp.edit().putString(KEY_QS_TILES, qsTiles.joinToString(",")).apply()
+    }
+
     val statusItems: Set<String> get() = _statusItems.value
     fun toggleStatusItem(id: String) {
         _statusItems.value = if (id in statusItems) statusItems - id else statusItems + id
@@ -133,6 +144,15 @@ class Prefs(context: Context) {
     fun setRefreshMode(v: Int) { _refreshMode.value = v; sp.edit().putInt(KEY_REFRESH_MODE, v).apply() }
 
     // ---- look --------------------------------------------------------------
+
+    private val _theme = mutableStateOf(sp.getString(KEY_THEME, "classic") ?: "classic")
+    private val _depth = mutableStateOf(sp.getInt(KEY_DEPTH, 1))
+    /** The colour scheme (see THEMES). */
+    val theme: String get() = _theme.value
+    fun setTheme(v: String) { _theme.value = v; sp.edit().putString(KEY_THEME, v).apply() }
+    /** 1, 2 or 8 bit, like 1bit: two colours, four tones, or four tones plus a colour. */
+    val depth: Int get() = _depth.value
+    fun setDepth(v: Int) { _depth.value = v; sp.edit().putInt(KEY_DEPTH, v).apply() }
 
     /** 0 = black on white, 1 = white on black, 2 = follows the phone's dark mode. */
     val colours: Int get() = _colours.value
@@ -225,6 +245,9 @@ class Prefs(context: Context) {
         const val KEY_SECTIONS_ADDED = "sectionsAdded"
         const val KEY_INVERTED = "inverted"
         const val KEY_COLOURS = "colours"
+        const val KEY_THEME = "theme"
+        const val KEY_QS_TILES = "qsTiles"
+        const val KEY_DEPTH = "depth"
         const val KEY_TEXT = "textSize"
         const val KEY_REFRESH = "cleanRefresh"
         const val KEY_FONT = "font"

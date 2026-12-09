@@ -15,7 +15,45 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** The whole interface is drawn with exactly these two colours. */
-data class Palette(val ink: Color, val paper: Color)
+/**
+ * The colours to draw with. In 1-bit only [ink] and [paper]; 2-bit adds two flat in-between
+ * tones ([dark], [light]) used instead of dot patterns; 8-bit also gives a colour of its own
+ * to what is selected ([accent]) and shows pictures in colour.
+ */
+data class Palette(
+    val ink: Color,
+    val paper: Color,
+    val dark: Color = ink,
+    val light: Color = paper,
+    val accent: Color = ink,
+    val colourPictures: Boolean = false
+) {
+    /** Two or more tones between ink and paper (2-bit and 8-bit). */
+    val hasGreys: Boolean get() = dark != ink || light != paper
+}
+
+/** A colour scheme: ink, two in-between tones and paper, plus a colour for selection. */
+data class ThemeColours(val id: String, val label: String, val ink: Long, val dark: Long, val light: Long, val paper: Long, val accent: Long)
+
+val THEMES = listOf(
+    ThemeColours("classic", "black and white", 0xFF000000, 0xFF555555, 0xFFAAAAAA, 0xFFFFFFFF, 0xFF2F5FD0),
+    ThemeColours("handheld", "handheld green", 0xFF0F380F, 0xFF306230, 0xFF8BAC0F, 0xFF9BBC0F, 0xFF9A2617),
+    ThemeColours("oldphone", "old phone", 0xFF2E3B22, 0xFF56693F, 0xFF93A77A, 0xFFC3D6A4, 0xFF1F4E79),
+    ThemeColours("paper", "paper", 0xFF2A2622, 0xFF6E665C, 0xFFB3AA9C, 0xFFF4EFE4, 0xFFB4472C),
+    ThemeColours("terminal", "terminal", 0xFF33FF66, 0xFF1E9A3F, 0xFF0E4D20, 0xFF000000, 0xFFFFB000)
+)
+
+/** The palette for a theme, depth (1, 2 or 8 bit) and light or dark. */
+fun buildPalette(themeId: String, depth: Int, dark: Boolean): Palette {
+    val t = THEMES.firstOrNull { it.id == themeId } ?: THEMES[0]
+    var ink = Color(t.ink); var paper = Color(t.paper); var d = Color(t.dark); var l = Color(t.light)
+    if (dark) { val a = ink; ink = paper; paper = a; val b = d; d = l; l = b }
+    return when (depth) {
+        1 -> Palette(ink, paper)
+        2 -> Palette(ink, paper, d, l)
+        else -> Palette(ink, paper, d, l, accent = Color(t.accent), colourPictures = true)
+    }
+}
 
 val InkOnPaper = Palette(ink = Color.Black, paper = Color.White)
 val PaperOnInk = Palette(ink = Color.White, paper = Color.Black)
@@ -30,7 +68,7 @@ fun paletteFor(prefs: com.hmj.twotone.Prefs): Palette {
         2 -> androidx.compose.foundation.isSystemInDarkTheme()
         else -> false
     }
-    return if (dark) PaperOnInk else InkOnPaper
+    return buildPalette(prefs.theme, prefs.depth, dark)
 }
 
 /**

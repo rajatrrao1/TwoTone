@@ -48,8 +48,15 @@ fun SettingsScreen(
         Setting("charging clock", listOf("off", "at night", "always")[prefs.chargingClock.coerceIn(0, 2)]) {
             prefs.setChargingClock((prefs.chargingClock + 1) % 3)
         },
-        Setting("colours", listOf("black on white", "white on black", "like the phone")[prefs.colours.coerceIn(0, 2)]) {
+        Setting("colours", listOf("light", "dark", "like the phone")[prefs.colours.coerceIn(0, 2)]) {
             prefs.setColours((prefs.colours + 1) % 3)
+        },
+        Setting("theme", THEMES.firstOrNull { it.id == prefs.theme }?.label ?: "black and white") {
+            val i = THEMES.indexOfFirst { it.id == prefs.theme }
+            prefs.setTheme(THEMES[(i + 1) % THEMES.size].id)
+        },
+        Setting("depth", when (prefs.depth) { 2 -> "2-bit · four tones"; 8 -> "8-bit · four tones and colour"; else -> "1-bit · two colours" }) {
+            prefs.setDepth(when (prefs.depth) { 1 -> 2; 2 -> 8; else -> 1 })
         },
         Setting("weather on home", onOff(prefs.showWeather)) { prefs.setShowWeather(!prefs.showWeather) },
         Setting("calendar on home", onOff(prefs.showCalendar)) { prefs.setShowCalendar(!prefs.showCalendar) },

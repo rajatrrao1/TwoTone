@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Music Wheel and Two Tone share playlists. Only apps signed with the same key
          may use this, so nothing else on the phone can read or change them. -->
@@ -7,6 +8,8 @@
         android:name="com.hmj.twotone.permission.SHARE_MUSIC"
         android:protectionLevel="signature" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- The brightness tile in quick settings (Android asks you to allow it) -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="com.hmj.twotone.permission.SHARE_MUSIC" />
 
     <!-- Hands "uninstall" over to the system uninstaller -->

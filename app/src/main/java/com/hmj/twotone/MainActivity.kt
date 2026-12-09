@@ -72,6 +72,7 @@ import com.hmj.twotone.ui.HomeListScreen
 import com.hmj.twotone.ui.HomeRow
 import com.hmj.twotone.ui.HomeScreen
 import com.hmj.twotone.ui.InkOnPaper
+import androidx.compose.ui.graphics.luminance
 import com.hmj.twotone.ui.LocalFontFamily
 import com.hmj.twotone.ui.LocalPalette
 import com.hmj.twotone.ui.LocalResumeTick
@@ -562,6 +563,7 @@ class MainActivity : ComponentActivity() {
             Page.MusicFolder -> MusicFolderScreen(onBack = ::pop)
 
             Page.StatusPanel -> com.hmj.twotone.ui.StatusPanelScreen(
+                prefs = prefs,
                 status = phoneStatus.value,
                 onClock = { push(Page.Clock) },
                 onNotifications = { push(Page.Notifications) },
@@ -975,8 +977,8 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = p.paper.toArgb()
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(p.paper.toArgb()))
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = p == InkOnPaper
-            isAppearanceLightNavigationBars = p == InkOnPaper
+            isAppearanceLightStatusBars = p.paper.luminance() > 0.5f
+            isAppearanceLightNavigationBars = p.paper.luminance() > 0.5f
         }
     }
 }

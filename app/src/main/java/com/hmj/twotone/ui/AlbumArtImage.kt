@@ -35,7 +35,7 @@ fun AlbumArtImage(track: Track?, size: Dp, dots: Int = 64) {
     val p = LocalPalette.current
     val bitmap by produceState<ImageBitmap?>(null, track?.albumId, p, dots) {
         value = if (track == null) null else withContext(Dispatchers.IO) {
-            AlbumArt.dithered(ctx, track, dots, p.ink.toArgb(), p.paper.toArgb())?.asImageBitmap()
+            AlbumArt.dithered(ctx, track, dots, p.ink.toArgb(), p.paper.toArgb(), p.dark.toArgb(), p.light.toArgb(), p.colourPictures)?.asImageBitmap()
         }
     }
     Box(Modifier.size(size).border(2.dp, p.ink)) {
@@ -69,7 +69,7 @@ fun DitheredPicture(src: android.graphics.Bitmap?, size: Dp, dots: Int, key: Any
     val p = LocalPalette.current
     val bitmap by produceState<ImageBitmap?>(null, key, p, dots) {
         value = if (src == null) null else withContext(Dispatchers.Default) {
-            try { AlbumArt.dither(src, dots, p.ink.toArgb(), p.paper.toArgb()).asImageBitmap() } catch (e: Exception) { null }
+            try { AlbumArt.dither(src, dots, p.ink.toArgb(), p.paper.toArgb(), p.dark.toArgb(), p.light.toArgb(), p.colourPictures).asImageBitmap() } catch (e: Exception) { null }
         }
     }
     Box(Modifier.size(size).border(2.dp, p.ink)) {

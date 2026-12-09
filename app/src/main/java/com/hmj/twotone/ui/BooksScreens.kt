@@ -161,7 +161,7 @@ private fun BookCover(b: Book, w: Dp, h: Dp) {
                 if (!f.exists()) null
                 else BitmapFactory.decodeFile(f.path)?.let { src ->
                     // Dither the middle square; it stands in well for a portrait cover.
-                    AlbumArt.dither(src, 72, p.ink.toArgb(), p.paper.toArgb()).asImageBitmap()
+                    AlbumArt.dither(src, 72, p.ink.toArgb(), p.paper.toArgb(), p.dark.toArgb(), p.light.toArgb(), p.colourPictures).asImageBitmap()
                 }
             } catch (e: Exception) { null }
         }

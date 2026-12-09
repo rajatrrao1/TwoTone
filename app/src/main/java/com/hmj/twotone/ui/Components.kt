@@ -151,7 +151,8 @@ fun ListRow(
         Modifier
             .fillMaxWidth()
             .height(rowHeight(size))
-            .background(if (solid) p.ink else Color.Transparent)
+            // 8-bit gives selection a colour of its own (accent is ink otherwise)
+            .background(if (solid) p.accent else Color.Transparent)
             .press(onLongPress, onPress = onPress)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically

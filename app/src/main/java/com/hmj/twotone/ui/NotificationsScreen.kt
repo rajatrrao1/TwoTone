@@ -47,7 +47,7 @@ fun NotificationsScreen(onBack: () -> Unit) {
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         } else {
             val rows: List<Note?> = list + listOf<Note?>(null)
-            PagedList(rows, Modifier.weight(1f), resetKey = list.size, rowSize = 30f) { n ->
+            PagedList(rows, Modifier.weight(1f), resetKey = list.size, rowSize = NOTE_ROW) { n ->
                 if (n == null) {
                     if (list.any { it.clearable }) ListRow("clear all", trailing = "") { Notifications.clearAll() }
                 } else NoteRow(n)
@@ -57,19 +57,22 @@ fun NotificationsScreen(onBack: () -> Unit) {
     }
 }
 
+/** Tall enough for its three lines at any text size (the lines shrink to fit their width). */
+private const val NOTE_ROW = 40f
+
 /** Three lines: app and time, the title, the first line of the message. */
 @Composable
 private fun NoteRow(n: Note) {
     Column(
-        Modifier.fillMaxWidth().height(rowHeight(30f))
+        Modifier.fillMaxWidth().height(rowHeight(NOTE_ROW))
             .press(onLongPress = { if (n.clearable) Notifications.dismiss(n) }) { Notifications.open(n) }
             .padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
         Row {
-            BasicText(n.app.lowercase(), Modifier.weight(1f), style = textStyle(14f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            BasicText(ago(n.time), style = textStyle(14f), maxLines = 1)
+            FitText(n.app.lowercase(), textStyle(14f), Modifier.weight(1f))
+            BasicText(ago(n.time), Modifier.padding(start = 8.dp), style = textStyle(14f), maxLines = 1, softWrap = false)
         }
-        BasicText(n.title, style = textStyle(18f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        FitText(n.title, textStyle(18f, bold = true), Modifier.fillMaxWidth())
         if (n.text.isNotBlank()) BasicText(n.text, style = textStyle(14f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
     SolidRule(Modifier.padding(horizontal = 14.dp), thickness = 1.dp)

@@ -220,6 +220,7 @@ private fun TodayPanel(events: List<CalEvent>?, is24h: Boolean, now: LocalDateTi
 @Composable
 private fun DayTimeline(events: List<CalEvent>, nowMs: Long) {
     val ink = LocalPalette.current.ink
+    val pal = LocalPalette.current
     val zone = ZoneId.systemDefault()
     val start = LocalDate.now().atTime(DAY_START_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
     val end = LocalDate.now().atTime(DAY_END_HOUR, 0).atZone(zone).toInstant().toEpochMilli()
@@ -231,9 +232,10 @@ private fun DayTimeline(events: List<CalEvent>, nowMs: Long) {
         val h = size.height - 2 * top
         val c = 2.dp.toPx()
 
-        // Past: checkerboard
+        // Past: checkerboard in 1-bit; a flat grey tone in 2-bit and 8-bit
         val pastW = size.width * frac(nowMs)
-        var x = 0f
+        if (pal.hasGreys) drawRect(pal.light, Offset(0f, top), Size(pastW, h))
+        var x = if (pal.hasGreys) pastW else 0f
         var col = 0
         while (x < pastW) {
             var y = top

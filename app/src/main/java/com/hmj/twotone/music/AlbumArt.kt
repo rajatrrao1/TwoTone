@@ -21,11 +21,11 @@ object AlbumArt {
      * The cover of [t] as a [dots]×[dots] two-colour bitmap, or null when the
      * track has no cover. Call off the main thread.
      */
-    fun dithered(context: Context, t: Track, dots: Int, ink: Int, paper: Int): Bitmap? {
-        val key = "${t.albumId}/$dots/$ink/$paper"
+    fun dithered(context: Context, t: Track, dots: Int, ink: Int, paper: Int, dark: Int = ink, light: Int = paper, colour: Boolean = false): Bitmap? {
+        val key = "${t.albumId}/$dots/$ink/$paper/$dark/$light/$colour"
         cache.get(key)?.let { return it }
         val src = original(context, t, 300) ?: return null
-        val out = dither(src, dots, ink, paper)
+        val out = dither(src, dots, ink, paper, dark, light, colour)
         cache.put(key, out)
         return out
     }
@@ -52,11 +52,15 @@ object AlbumArt {
     }
 
     /** Any picture → an n×n two-colour dithered bitmap (also used for book covers). */
-    fun dither(src: Bitmap, n: Int, ink: Int, paper: Int): Bitmap {
+    fun dither(src: Bitmap, n: Int, ink: Int, paper: Int, dark: Int = ink, light: Int = paper, colour: Boolean = false): Bitmap {
         // Centre-crop to a square, shrink to n×n.
         val side = minOf(src.width, src.height)
         val square = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
         val small = Bitmap.createScaledBitmap(square, n, n, true)
+        // 8-bit: the picture in colour, on the same grid of dots.
+        if (colour) return small.copy(Bitmap.Config.ARGB_8888, false)
+        // 2-bit: four flat tones, so pictures keep more of their light.
+        val fourTones = dark != ink || light != paper
         val px = IntArray(n * n)
         small.getPixels(px, 0, n, 0, 0, n, n)
 
@@ -70,8 +74,15 @@ object AlbumArt {
         for (y in 0 until n) for (x in 0 until n) {
             val i = y * n + x
             val old = g[i]
-            val new = if (old < 128f) 0f else 255f
-            out[i] = if (new == 0f) ink else paper
+            val new: Float
+            if (fourTones) {
+                val step = (old / 85f).let { kotlin.math.round(it) }.coerceIn(0f, 3f)
+                new = step * 85f
+                out[i] = when (step.toInt()) { 0 -> ink; 1 -> dark; 2 -> light; else -> paper }
+            } else {
+                new = if (old < 128f) 0f else 255f
+                out[i] = if (new == 0f) ink else paper
+            }
             val err = (old - new) / 8f
             fun spread(dx: Int, dy: Int) {
                 val xx = x + dx; val yy = y + dy
