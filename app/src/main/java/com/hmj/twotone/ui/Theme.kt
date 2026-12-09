@@ -51,7 +51,7 @@ val THEMES = listOf(
  * there only themes with a near-white (or black) paper and strong ink are offered.
  */
 fun themesFor(eInkScreen: Boolean): List<ThemeColours> =
-    if (!eInkScreen) THEMES else THEMES.filter { it.id == "classic" || it.id == "paper" || it.id == "terminal" }
+    if (!eInkScreen) THEMES else THEMES.filter { it.id == "classic" || it.id == "paper" }
 
 /** The palette for a theme, depth (1, 2 or 8 bit) and light or dark. */
 fun buildPalette(themeId: String, depth: Int, dark: Boolean): Palette {

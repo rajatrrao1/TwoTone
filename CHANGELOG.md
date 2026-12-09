@@ -9,7 +9,7 @@
   settings. Hold for Two Tone's status page.
 
 ## 1.17
-- Themes: on an E-ink screen only black and white, paper and terminal are offered. The
+- Themes: on an E-ink screen only black and white and paper are offered. The
   coloured ones turned the Kompakt's screen black (green "paper" shows as black there).
 - Quick settings tiles show only their icons, like Android (names appear while choosing).
 - Smooth text ("normal") is the default on every phone; sharp pixel sizes are a choice.
