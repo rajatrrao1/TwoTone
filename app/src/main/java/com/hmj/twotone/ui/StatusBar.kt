@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -155,6 +156,7 @@ fun LauncherStatusBar(
     showTime: Boolean = true,
     onNote: (com.hmj.twotone.notify.Note) -> Unit = {},
     onLongPress: () -> Unit = {},
+    onRightPress: (() -> Unit)? = null,
     onPress: () -> Unit
 ) {
     // A new notification takes over the bar for six seconds; tap it to open it.
@@ -222,8 +224,9 @@ fun LauncherStatusBar(
                     style = textStyle(18f, bold = true, fixed = true), maxLines = 1, softWrap = false
                 )
             }
+            // The right half (the icons) has a tap of its own: quick settings, like Android's.
             Row(
-                Modifier.weight(1f),
+                Modifier.weight(1f).fillMaxHeight().let { m -> if (onRightPress != null) m.press(onLongPress = onLongPress, onPress = onRightPress) else m },
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically
             ) {

@@ -316,7 +316,9 @@ class MainActivity : ComponentActivity() {
                                     onBell = { if (stack.last() != Page.Notifications) push(Page.Notifications) },
                                     onNote = { com.hmj.twotone.notify.Notifications.open(it) },
                                     // Hold for Two Tone's own status page.
-                                    onLongPress = { if (stack.last() != Page.StatusPanel) push(Page.StatusPanel) }
+                                    onLongPress = { if (stack.last() != Page.StatusPanel) push(Page.StatusPanel) },
+                                    // Right side: wi-fi, bluetooth and the other quick settings.
+                                    onRightPress = { openSystemShade(settings = true) }
                                 ) {
                                     // A tap pulls down Android's own notifications and quick settings.
                                     openSystemShade()
@@ -798,11 +800,11 @@ class MainActivity : ComponentActivity() {
      * Opens Android's notification shade, as a swipe down would. Phones that don't allow this
      * get Android's own status bar for a few seconds instead, to swipe down from.
      */
-    private fun openSystemShade() {
+    private fun openSystemShade(settings: Boolean = false) {
         val opened = try {
             @android.annotation.SuppressLint("WrongConstant")
             val sb = getSystemService("statusbar")
-            sb!!.javaClass.getMethod("expandNotificationsPanel").invoke(sb)
+            sb!!.javaClass.getMethod(if (settings) "expandSettingsPanel" else "expandNotificationsPanel").invoke(sb)
             true
         } catch (e: Throwable) { false }
         if (!opened) {
