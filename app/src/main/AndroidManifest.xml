@@ -6,6 +6,7 @@
     <permission
         android:name="com.hmj.twotone.permission.SHARE_MUSIC"
         android:protectionLevel="signature" />
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="com.hmj.twotone.permission.SHARE_MUSIC" />
 
     <!-- Hands "uninstall" over to the system uninstaller -->

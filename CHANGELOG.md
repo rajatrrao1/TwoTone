@@ -1,5 +1,11 @@
 # Changes
 
+## 1.15
+- Status bar: battery percentage can be shown next to the battery (settings › status bar).
+- Status bar: a tap pulls down Android's notifications and quick settings; hold it for Two
+  Tone's own status page.
+- Sharper pixel icons: every dot is a whole number of screen pixels, with no blurred gaps.
+
 ## 1.14
 - Focus: once started, the screen shows only the dial, with the front light at its lowest
   and the screen kept on. The only way out is holding back for 5 seconds (the timer keeps

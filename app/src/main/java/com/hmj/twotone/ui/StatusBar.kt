@@ -65,8 +65,8 @@ val STATUS_ITEMS = listOf(
     "bluetooth" to "bluetooth",
     "wifi" to "wi-fi",
     "mobile" to "mobile signal",
-    "battery" to "battery icon"
-    // The battery percentage lives in the home page's bottom line, not up here.
+    "battery" to "battery icon",
+    "batterypercent" to "battery percentage"
 )
 
 /** Reads the phone's state. Quick enough to call every half minute. */
@@ -154,6 +154,7 @@ fun LauncherStatusBar(
     onBell: () -> Unit,
     showTime: Boolean = true,
     onNote: (com.hmj.twotone.notify.Note) -> Unit = {},
+    onLongPress: () -> Unit = {},
     onPress: () -> Unit
 ) {
     // A new notification takes over the bar for six seconds; tap it to open it.
@@ -196,7 +197,7 @@ fun LauncherStatusBar(
     val small = textStyle(14f, fixed = true)
     Column {
         Row(
-            Modifier.fillMaxWidth().height(30.dp).press(onPress = onPress).padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().height(30.dp).press(onLongPress = onLongPress, onPress = onPress).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -236,6 +237,9 @@ fun LauncherStatusBar(
                 if ("bluetooth" in items && status.bluetooth) PixelGrid(if (status.bluetoothAudio) ICON_BT_AUDIO else ICON_BT, cell = 2.dp)
                 if ("wifi" in items && status.wifi) PixelGrid(wifiIcon(status.wifiLevel), cell = 2.dp)
                 if ("mobile" in items && !status.airplane) PixelGrid(signalIcon(status.mobileLevel), cell = 2.dp)
+                if ("batterypercent" in items && status.battery >= 0) {
+                    BasicText("${status.battery}%", style = small, maxLines = 1, softWrap = false)
+                }
                 if ("battery" in items && status.battery >= 0) BatteryIcon(status.battery, status.charging)
             }
         }

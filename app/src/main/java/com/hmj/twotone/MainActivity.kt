@@ -314,9 +314,12 @@ class MainActivity : ComponentActivity() {
                                     showTime = stack.last() != Page.Home,
                                     notificationCount = com.hmj.twotone.notify.Notifications.list.size,
                                     onBell = { if (stack.last() != Page.Notifications) push(Page.Notifications) },
-                                    onNote = { com.hmj.twotone.notify.Notifications.open(it) }
+                                    onNote = { com.hmj.twotone.notify.Notifications.open(it) },
+                                    // Hold for Two Tone's own status page.
+                                    onLongPress = { if (stack.last() != Page.StatusPanel) push(Page.StatusPanel) }
                                 ) {
-                                    if (stack.last() != Page.StatusPanel) push(Page.StatusPanel)
+                                    // A tap pulls down Android's own notifications and quick settings.
+                                    openSystemShade()
                                 }
                             }
                         }
@@ -789,6 +792,25 @@ class MainActivity : ComponentActivity() {
         }
         homeRedirects.addLast(now)
         return true
+    }
+
+    /**
+     * Opens Android's notification shade, as a swipe down would. Phones that don't allow this
+     * get Android's own status bar for a few seconds instead, to swipe down from.
+     */
+    private fun openSystemShade() {
+        val opened = try {
+            @android.annotation.SuppressLint("WrongConstant")
+            val sb = getSystemService("statusbar")
+            sb!!.javaClass.getMethod("expandNotificationsPanel").invoke(sb)
+            true
+        } catch (e: Throwable) { false }
+        if (!opened) {
+            val c = WindowCompat.getInsetsController(window, window.decorView)
+            c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            c.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            window.decorView.postDelayed({ if (prefs.ownStatusBar) applyStatusBar() }, 5_000)
+        }
     }
 
     private fun handleIntent(intent: Intent?) {

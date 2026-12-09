@@ -37,9 +37,14 @@ fun PixelText(text: String, modifier: Modifier = Modifier, cell: Dp = 9.dp) {
 fun PixelGrid(rows: List<String>, modifier: Modifier = Modifier, cell: Dp = 3.dp) {
     val ink = LocalPalette.current.ink
     val cols = rows.maxOfOrNull { it.length } ?: 0
-    Canvas(modifier.size(cell * cols, cell * rows.size)) {
-        val c = cell.toPx()
-        val gap = c * 0.12f
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // Each dot is a whole number of screen pixels, so edges stay sharp (on E-ink especially).
+    val px = with(density) { cell.toPx() }.let { kotlin.math.round(it).coerceAtLeast(1f) }
+    val side = with(density) { px.toDp() }
+    Canvas(modifier.size(side * cols, side * rows.size)) {
+        val c = px
+        // A one-pixel gap between dots only where the dots are big enough to show it cleanly.
+        val gap = if (c >= 6f) 1f else 0f
         rows.forEachIndexed { r, line ->
             line.forEachIndexed { col, ch ->
                 if (ch == '#') drawRect(ink, Offset(col * c, r * c), Size(c - gap, c - gap))
