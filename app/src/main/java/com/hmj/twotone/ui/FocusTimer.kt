@@ -166,6 +166,10 @@ fun openFullScreenTimer(ctx: Context, stay: Boolean = false) {
  * until the timer ends and redrawing once a minute. With pomodoro on, it simply carries on
  * into the break and the next focus.
  */
+private const val HOLD_TO_LEAVE_MS = 5_000L
+/** The lowest front light Android allows a window (0 can mean "off" on some phones). */
+private const val MIN_LIGHT = 0.01f
+
 class FocusActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -179,63 +183,53 @@ class FocusActivity : ComponentActivity() {
         val prefs = Prefs(this)
         stay = intent.getBooleanExtra(EXTRA_STAY, false) || AlarmStore.focusStay
         if (stay) enterStay() else hideBars()
-        val sp = getSharedPreferences("twotone_focus", MODE_PRIVATE)
+        // The front light at its lowest the whole time this page is up.
+        window.attributes = window.attributes.apply { screenBrightness = MIN_LIGHT }
         setContent {
             LauncherTheme(this, prefs, 0) {
-                var lightOff by remember { mutableStateOf(sp.getBoolean("lightOff", false)) }
-                val running = AlarmStore.focusEndsAt > System.currentTimeMillis()
                 val now = rememberMinuteClock(AlarmStore.focusEndsAt)
-                val stillRunning = AlarmStore.focusEndsAt > now
-                // In stay mode the screen is on the whole time, until you leave by hand.
-                KeepScreenOn(stillRunning || stay)
-                // Back does nothing in stay mode: leaving is a deliberate hold.
-                androidx.activity.compose.BackHandler(enabled = stay) { }
-                // On the Kompakt the page stays readable with the front light off.
-                LaunchedEffect(lightOff, stillRunning) { setLight(!(lightOff && stillRunning)) }
-                // Only the dial, whichever way it was opened. Hold anywhere for the controls.
-                StayPage(now, stillRunning, lightOff, onLight = { lightOff = !lightOff; sp.edit().putBoolean("lightOff", lightOff).apply() })
+                val running = AlarmStore.focusEndsAt > now
+                // The screen stays on until you leave.
+                KeepScreenOn(true)
+                // A short press of back does nothing: leaving takes holding it for 5 seconds.
+                androidx.activity.compose.BackHandler { }
+                // The dial and nothing else.
+                Box(Modifier.fillMaxSize().background(LocalPalette.current.paper), contentAlignment = Alignment.Center) {
+                    TimeTimerDial(
+                        if (running) AlarmStore.focusEndsAt - now else 0,
+                        if (running) AlarmStore.focusTotalMs else 25 * 60_000L,
+                        Modifier.fillMaxWidth().padding(28.dp)
+                    )
+                }
             }
         }
     }
 
-    /**
-     * Stay mode: the dial and nothing else. Holding anywhere brings up leave, stop and the
-     * light for a few seconds; then it's only the dial again.
-     */
-    @Composable
-    private fun StayPage(now: Long, running: Boolean, lightOff: Boolean, onLight: () -> Unit) {
-        val p = LocalPalette.current
-        var controls by remember { mutableStateOf(false) }
-        LaunchedEffect(controls) { if (controls) { delay(8_000); controls = false } }
-        Box(
-            Modifier.fillMaxSize().background(p.paper)
-                .press(onLongPress = { controls = true }) { if (controls) controls = false },
-            contentAlignment = Alignment.Center
-        ) {
-            if (running) {
-                TimeTimerDial(AlarmStore.focusEndsAt - now, AlarmStore.focusTotalMs, Modifier.fillMaxWidth().padding(28.dp))
-            } else {
-                // Between parts (pomodoro off): an empty dial until the next one starts.
-                TimeTimerDial(0, 25 * 60_000L, Modifier.fillMaxWidth().padding(28.dp))
-            }
-            if (controls) {
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(p.paper)) {
-                    SolidRule()
-                    if (!running) {
-                        ListRow("start focus", trailing = "") { AlarmStore.startFocus(this@FocusActivity, isBreak = false); controls = false }
-                    } else {
-                        ListRow("stop the timer", trailing = "") { AlarmStore.stopFocus(this@FocusActivity); controls = false }
-                    }
-                    ListRow(if (lightOff) "light: off while it runs" else "light: as the phone's", trailing = "change") { onLight() }
-                    if (stay) {
-                        ListRow("hold to leave", bold = true, trailing = "", onLongPress = { leaveStay() }) { }
-                    } else {
-                        ListRow("lock in", trailing = "nothing else until you leave") { stay = true; enterStay(); recreate() }
-                        ListRow("close", bold = true, trailing = "the timer keeps going") { finish() }
-                    }
+    // Holding back for 5 seconds is the way out. A tap does nothing.
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val leave = Runnable { leaveStay() }
+    private var backDown = false
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+            when (event.action) {
+                android.view.KeyEvent.ACTION_DOWN -> if (!backDown) {
+                    backDown = true
+                    handler.postDelayed(leave, HOLD_TO_LEAVE_MS)
+                }
+                android.view.KeyEvent.ACTION_UP -> {
+                    backDown = false
+                    handler.removeCallbacks(leave)
                 }
             }
+            return true
         }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(leave)
+        super.onDestroy()
     }
 
     private var stay = false
@@ -262,11 +256,13 @@ class FocusActivity : ComponentActivity() {
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            // The status bar goes; the navigation bar stays, since its back button is the way out.
+            hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
         }
     }
 
     private fun leaveStay() {
+        if (isFinishing) return
         AlarmStore.focusStay = false
         try { stopLockTask() } catch (e: Exception) { }
         // The quiet stays only while a focus part is running.
@@ -274,9 +270,4 @@ class FocusActivity : ComponentActivity() {
         finish()
     }
 
-    private fun setLight(on: Boolean) {
-        window.attributes = window.attributes.apply {
-            screenBrightness = if (on) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF
-        }
-    }
 }

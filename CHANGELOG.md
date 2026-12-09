@@ -1,8 +1,9 @@
 # Changes
 
 ## 1.14
-- Focus: once started, the screen shows only the dial (bars hidden). Hold anywhere for stop,
-  light, lock in and close.
+- Focus: once started, the screen shows only the dial, with the front light at its lowest
+  and the screen kept on. The only way out is holding back for 5 seconds (the timer keeps
+  running; stop it from the focus page).
 - Stay in focus shows only the dial. Hold anywhere for leave, stop and the light.
 - Text no longer gets cut off in rows, headings and section bars: a line that's too long
   shrinks a little to fit.
