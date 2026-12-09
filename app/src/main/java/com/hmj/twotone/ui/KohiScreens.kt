@@ -461,10 +461,19 @@ private fun KohiField(label: String, value: String, onChange: (String) -> Unit) 
 private fun KohiEditor(label: String, value: String, onChange: (String) -> Unit, onDone: () -> Unit) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDone,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
         val palette = LocalPalette.current
         val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+        val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        // A dialog's window doesn't bring the keyboard up by itself on every phone (the Kompakt
+        // didn't): ask for it on the window, then again once the box has focus.
+        val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        androidx.compose.runtime.SideEffect {
+            dialogWindow?.setSoftInputMode(
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            )
+        }
         var text by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))) }
         Column(Modifier.fillMaxSize().background(palette.paper).statusBarsPadding()) {
             SectionBar(label)
@@ -476,12 +485,20 @@ private fun KohiEditor(label: String, value: String, onChange: (String) -> Unit,
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(palette.ink),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone() }),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp).focusRequester(focus)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)
+                    .border(2.dp, palette.ink).padding(horizontal = 10.dp, vertical = 10.dp)
+                    .focusRequester(focus)
             )
             SolidRule()
             ListRow("done", bold = true, trailing = "") { onDone() }
         }
-        LaunchedEffect(Unit) { focus.requestFocus() }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(120)
+            focus.requestFocus()
+            keyboard?.show()
+            kotlinx.coroutines.delay(300)
+            keyboard?.show()
+        }
     }
 }
 

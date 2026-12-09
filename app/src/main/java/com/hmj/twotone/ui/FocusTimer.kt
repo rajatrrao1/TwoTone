@@ -144,27 +144,13 @@ private fun phaseName(): String = when {
     else -> "break"
 }
 
-/** The running timer: the dial, minutes left, and when it ends. */
+/** The running timer: only the dial, as large as the space allows. */
 @Composable
 fun FocusRunning(now: Long, modifier: Modifier = Modifier) {
     val left = AlarmStore.focusEndsAt - now
-    val ends = Instant.ofEpochMilli(AlarmStore.focusEndsAt).atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("HH:mm"))
-    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val side = min(maxWidth, maxHeight * 0.62f)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            TimeTimerDial(left, AlarmStore.focusTotalMs, Modifier.size(side).padding(8.dp))
-            Spacer(Modifier.height(6.dp))
-            val m = minutesLeft(left)
-            BasicText(
-                if (m <= 1) "under a minute" else "$m min left",
-                Modifier.fillMaxWidth(), style = textStyle(26f, bold = true).copy(textAlign = TextAlign.Center), maxLines = 1
-            )
-            BasicText(
-                phaseName() + " · ends $ends" + if (!AlarmStore.focusIsBreak && AlarmStore.focusSilence) " · phone quiet" else "",
-                Modifier.fillMaxWidth().padding(top = 2.dp), style = textStyle(16f).copy(textAlign = TextAlign.Center), maxLines = 1
-            )
-        }
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val side = min(maxWidth, maxHeight)
+        TimeTimerDial(left, AlarmStore.focusTotalMs, Modifier.size(side).padding(10.dp))
     }
 }
 
