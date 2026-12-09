@@ -315,13 +315,14 @@ class MainActivity : ComponentActivity() {
                                     notificationCount = com.hmj.twotone.notify.Notifications.list.size,
                                     onBell = { if (stack.last() != Page.Notifications) push(Page.Notifications) },
                                     onNote = { com.hmj.twotone.notify.Notifications.open(it) },
-                                    // Hold for Two Tone's own status page.
-                                    onLongPress = { if (stack.last() != Page.StatusPanel) push(Page.StatusPanel) },
-                                    // Right side: wi-fi, bluetooth and the other quick settings.
-                                    onRightPress = { openSystemShade(settings = true) }
+                                    // Hold: Android's own notification shade, for when it's needed.
+                                    onLongPress = { openSystemShade() },
+                                    // Right side: Two Tone's quick settings (wi-fi, bluetooth, sound, torch…).
+                                    onRightPress = { if (stack.last() != Page.StatusPanel) push(Page.StatusPanel) }
                                 ) {
-                                    // A tap pulls down Android's own notifications and quick settings.
-                                    openSystemShade()
+                                    // Left and middle: Two Tone's list of notifications. Drawn as one
+                                    // still page, it shows cleanly on E-ink (Android's shade animates).
+                                    if (stack.last() != Page.Notifications) push(Page.Notifications)
                                 }
                             }
                         }

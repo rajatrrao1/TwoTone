@@ -2,10 +2,10 @@
 
 ## 1.15
 - Status bar: battery percentage can be shown next to the battery (settings › status bar).
-- Status bar: tap the left or middle for Android's notifications, the right (the icons) for
-  quick settings such as wi-fi and bluetooth; hold it for Two
-  Tone's own status page.
+- Status bar: tap the left or middle for Two Tone's notifications, the right (the icons) for
+  its quick settings (wi-fi, bluetooth, sound, torch…). Hold it for Android's own shade.
 - Sharper pixel icons: every dot is a whole number of screen pixels, with no blurred gaps.
+- Mobile signal bars drawn sharply instead of as pixel blocks.
 - Status bar adapts to what is in it: the time moves aside for the icons, and only past
   that do the icons shrink a little. Nothing overlaps or gets cut off.
 

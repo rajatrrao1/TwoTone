@@ -241,7 +241,7 @@ fun LauncherStatusBar(
                 }
                 if ("bluetooth" in items && status.bluetooth) PixelGrid(if (status.bluetoothAudio) ICON_BT_AUDIO else ICON_BT, cell = 2.dp)
                 if ("wifi" in items && status.wifi) PixelGrid(wifiIcon(status.wifiLevel), cell = 2.dp)
-                if ("mobile" in items && !status.airplane) PixelGrid(signalIcon(status.mobileLevel), cell = 2.dp)
+                if ("mobile" in items && !status.airplane) SignalIcon(status.mobileLevel)
                 if ("batterypercent" in items && status.battery >= 0) {
                     BasicText("${status.battery}%", style = small, maxLines = 1, softWrap = false)
                 }
@@ -278,6 +278,30 @@ fun LauncherStatusBar(
             }
         }
         SolidRule(thickness = 2.dp)
+    }
+}
+
+/**
+ * Mobile signal: four bars rising to the right, filled up to the signal level and outlined
+ * above it. Drawn on whole screen pixels so the edges stay sharp.
+ */
+@Composable
+fun SignalIcon(level: Int) {
+    val p = LocalPalette.current
+    Canvas(Modifier.width(18.dp).height(13.dp)) {
+        val line = kotlin.math.max(1f, kotlin.math.round(1.2.dp.toPx()))
+        val gap = kotlin.math.max(1f, kotlin.math.round(1.5.dp.toPx()))
+        val barW = kotlin.math.floor((size.width - 3 * gap) / 4f)
+        val bottom = kotlin.math.floor(size.height)
+        for (i in 0 until 4) {
+            val x = kotlin.math.round(i * (barW + gap))
+            val top = kotlin.math.round(bottom - (size.height * (i + 1) / 4f))
+            if (i < level.coerceIn(0, 4)) {
+                drawRect(p.ink, Offset(x, top), Size(barW, bottom - top))
+            } else {
+                drawRect(p.ink, Offset(x + line / 2, top + line / 2), Size(barW - line, bottom - top - line), style = Stroke(line))
+            }
+        }
     }
 }
 
