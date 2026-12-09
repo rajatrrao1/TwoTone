@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +50,57 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun KohiScreen(onBack: () -> Unit, onUnlinked: () -> Unit) {
+    // A field being typed in is shown as its own page on top, in this same window (a separate
+    // dialog window never got the Kompakt's keyboard to come up). The page underneath stays
+    // as it was, so a brew half filled in is kept.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { KohiEdit.current = null } }
+    Box(Modifier.fillMaxSize()) {
+        KohiScreenContent(onBack, onUnlinked)
+        KohiEdit.current?.let { req ->
+            // Covers the page underneath, taps included.
+            Box(Modifier.fillMaxSize().press { }) { KohiEditPage(req) }
+        }
+    }
+}
+
+/** What is being typed in: its label, the value, and where the text goes. */
+class KohiEditRequest(val label: String, val value: String, val onChange: (String) -> Unit)
+
+object KohiEdit {
+    var current by mutableStateOf<KohiEditRequest?>(null)
+}
+
+@Composable
+private fun KohiEditPage(req: KohiEditRequest) {
+    val palette = LocalPalette.current
+    val focus = remember(req) { androidx.compose.ui.focus.FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    var text by remember(req) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(req.value, androidx.compose.ui.text.TextRange(req.value.length))) }
+    fun done() { keyboard?.hide(); KohiEdit.current = null }
+    BackHandler { done() }
+    PageColumn {
+        PageHeader(req.label, { done() })
+        androidx.compose.foundation.text.BasicTextField(
+            value = text,
+            onValueChange = { v -> val clean = v.copy(text = v.text.replace("\n", "")); text = clean; req.onChange(clean.text) },
+            singleLine = true,
+            textStyle = textStyle(22f),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(palette.ink),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { done() }),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)
+                .border(2.dp, palette.ink).padding(horizontal = 10.dp, vertical = 10.dp)
+                .focusRequester(focus)
+        )
+        ListRow("done", bold = true, trailing = "") { done() }
+        Spacer(Modifier.weight(1f))
+    }
+    // The same way the notes page brings up the keyboard, which works on the Kompakt.
+    LaunchedEffect(req) { focus.requestFocus() }
+}
+
+@Composable
+private fun KohiScreenContent(onBack: () -> Unit, onUnlinked: () -> Unit) {
     val ctx = LocalContext.current
     val tick = LocalResumeTick.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -445,60 +497,12 @@ private fun CompassPage(
 private fun KohiField(label: String, value: String, onChange: (String) -> Unit) {
     // The field opens its own small page at the top of the screen to type in. Typing inside the
     // paged list didn't work well: the keyboard covered the lower rows, or the box lost focus.
-    var editing by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().height(rowHeight()).press { editing = true }.padding(horizontal = 14.dp),
+        Modifier.fillMaxWidth().height(rowHeight()).press { KohiEdit.current = KohiEditRequest(label, value, onChange) }.padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         FitText(label, textStyle(14f), Modifier.width(110.dp))
         FitText(value.ifEmpty { "—" }, textStyle(18f, bold = value.isNotEmpty()), Modifier.weight(1f))
-    }
-    if (editing) KohiEditor(label, value, onChange) { editing = false }
-}
-
-/** A plain page for typing one value: label, the box (focused, keyboard up), and done. */
-@Composable
-private fun KohiEditor(label: String, value: String, onChange: (String) -> Unit, onDone: () -> Unit) {
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDone,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        val palette = LocalPalette.current
-        val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-        val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-        // A dialog's window doesn't bring the keyboard up by itself on every phone (the Kompakt
-        // didn't): ask for it on the window, then again once the box has focus.
-        val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-        androidx.compose.runtime.SideEffect {
-            dialogWindow?.setSoftInputMode(
-                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            )
-        }
-        var text by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))) }
-        Column(Modifier.fillMaxSize().background(palette.paper).statusBarsPadding()) {
-            SectionBar(label)
-            androidx.compose.foundation.text.BasicTextField(
-                value = text,
-                onValueChange = { v -> val clean = v.copy(text = v.text.replace("\n", "")); text = clean; onChange(clean.text) },
-                singleLine = true,
-                textStyle = textStyle(22f),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(palette.ink),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone() }),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)
-                    .border(2.dp, palette.ink).padding(horizontal = 10.dp, vertical = 10.dp)
-                    .focusRequester(focus)
-            )
-            SolidRule()
-            ListRow("done", bold = true, trailing = "") { onDone() }
-        }
-        LaunchedEffect(Unit) {
-            kotlinx.coroutines.delay(120)
-            focus.requestFocus()
-            keyboard?.show()
-            kotlinx.coroutines.delay(300)
-            keyboard?.show()
-        }
     }
 }
 

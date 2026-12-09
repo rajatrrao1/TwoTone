@@ -178,7 +178,7 @@ class FocusActivity : ComponentActivity() {
         AlarmStore.load(this)
         val prefs = Prefs(this)
         stay = intent.getBooleanExtra(EXTRA_STAY, false) || AlarmStore.focusStay
-        if (stay) enterStay()
+        if (stay) enterStay() else hideBars()
         val sp = getSharedPreferences("twotone_focus", MODE_PRIVATE)
         setContent {
             LauncherTheme(this, prefs, 0) {
@@ -192,28 +192,8 @@ class FocusActivity : ComponentActivity() {
                 androidx.activity.compose.BackHandler(enabled = stay) { }
                 // On the Kompakt the page stays readable with the front light off.
                 LaunchedEffect(lightOff, stillRunning) { setLight(!(lightOff && stillRunning)) }
-                if (stay) {
-                    StayPage(now, stillRunning, lightOff, onLight = { lightOff = !lightOff; sp.edit().putBoolean("lightOff", lightOff).apply() })
-                } else PageColumn {
-                    PageHeader("focus", { finish() })
-                    if (stillRunning || running) {
-                        FocusRunning(now, Modifier.weight(1f))
-                        SolidRule()
-                        ListRow(if (lightOff) "light: off while it runs" else "light: as the phone's", trailing = "change") {
-                            lightOff = !lightOff; sp.edit().putBoolean("lightOff", lightOff).apply()
-                        }
-                        ListRow("stop", bold = true, trailing = "") { AlarmStore.stopFocus(this@FocusActivity); finish() }
-                    } else {
-                        Hint("The timer has ended.")
-                        ListRow("start focus", bold = true, trailing = "") { AlarmStore.startFocus(this@FocusActivity, isBreak = false) }
-                        ListRow(if (AlarmStore.nextBreakIsLong()) "take a long break" else "take a break", trailing = "") {
-                            AlarmStore.startFocus(this@FocusActivity, isBreak = true)
-                        }
-                        Spacer(Modifier.weight(1f))
-                    }
-                    ListRow("stay in focus", trailing = "only the timer ▸") { stay = true; enterStay(); recreate() }
-                    ListRow("close", trailing = "the timer keeps going") { finish() }
-                }
+                // Only the dial, whichever way it was opened. Hold anywhere for the controls.
+                StayPage(now, stillRunning, lightOff, onLight = { lightOff = !lightOff; sp.edit().putBoolean("lightOff", lightOff).apply() })
             }
         }
     }
@@ -247,7 +227,12 @@ class FocusActivity : ComponentActivity() {
                         ListRow("stop the timer", trailing = "") { AlarmStore.stopFocus(this@FocusActivity); controls = false }
                     }
                     ListRow(if (lightOff) "light: off while it runs" else "light: as the phone's", trailing = "change") { onLight() }
-                    ListRow("hold to leave", bold = true, trailing = "", onLongPress = { leaveStay() }) { }
+                    if (stay) {
+                        ListRow("hold to leave", bold = true, trailing = "", onLongPress = { leaveStay() }) { }
+                    } else {
+                        ListRow("lock in", trailing = "nothing else until you leave") { stay = true; enterStay(); recreate() }
+                        ListRow("close", bold = true, trailing = "the timer keeps going") { finish() }
+                    }
                 }
             }
         }
@@ -268,11 +253,17 @@ class FocusActivity : ComponentActivity() {
     private fun enterStay() {
         AlarmStore.focusStay = true
         com.hmj.twotone.clock.Quiet.on(this)
+        hideBars()
+        try { startLockTask() } catch (e: Exception) { }
+    }
+
+    /** Android's status and navigation bars out of the way: only the dial shows. */
+    private fun hideBars() {
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         }
-        try { startLockTask() } catch (e: Exception) { }
     }
 
     private fun leaveStay() {
