@@ -43,9 +43,17 @@ val THEMES = listOf(
     ThemeColours("terminal", "terminal", 0xFF33FF66, 0xFF1E9A3F, 0xFF0E4D20, 0xFF000000, 0xFFFFB000)
 )
 
+/**
+ * Themes that stay readable on this screen. An E-ink screen shows colours as greys and
+ * reduces some to black or white, so a green or olive "paper" can turn the whole page black:
+ * there only themes with a near-white (or black) paper and strong ink are offered.
+ */
+fun themesFor(eInkScreen: Boolean): List<ThemeColours> =
+    if (!eInkScreen) THEMES else THEMES.filter { it.id == "classic" || it.id == "paper" || it.id == "terminal" }
+
 /** The palette for a theme, depth (1, 2 or 8 bit) and light or dark. */
 fun buildPalette(themeId: String, depth: Int, dark: Boolean): Palette {
-    val t = THEMES.firstOrNull { it.id == themeId } ?: THEMES[0]
+    val t = themesFor(isEInkDevice).firstOrNull { it.id == themeId } ?: THEMES[0]
     var ink = Color(t.ink); var paper = Color(t.paper); var d = Color(t.dark); var l = Color(t.light)
     if (dark) { val a = ink; ink = paper; paper = a; val b = d; d = l; l = b }
     return when (depth) {

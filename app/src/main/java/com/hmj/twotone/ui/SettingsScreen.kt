@@ -36,8 +36,8 @@ fun SettingsScreen(
         Setting("screen", when (prefs.screenMode) {
             1 -> "e-ink"
             2 -> "normal"
-            else -> (if (isEInkDevice) "e-ink" else "normal") + " (auto)"
-        }) { prefs.setScreenMode((prefs.screenMode + 1) % 3) },
+            else -> "normal"
+        }) { prefs.setScreenMode(if (prefs.eInk) 2 else 1) },
         Setting("font", fontLabel(prefs.font)) { onFonts(FontSlot.LARGE) },
         Setting("your font file is a pixel font", onOff(prefs.pixelSnap)) { prefs.setPixelSnap(!prefs.pixelSnap) },
         Setting("text size", sizes[prefs.textSize.coerceIn(0, sizes.lastIndex)]) { prefs.setTextSize((prefs.textSize + 1) % sizes.size) },
@@ -51,9 +51,11 @@ fun SettingsScreen(
         Setting("colours", listOf("light", "dark", "like the phone")[prefs.colours.coerceIn(0, 2)]) {
             prefs.setColours((prefs.colours + 1) % 3)
         },
-        Setting("theme", THEMES.firstOrNull { it.id == prefs.theme }?.label ?: "black and white") {
-            val i = THEMES.indexOfFirst { it.id == prefs.theme }
-            prefs.setTheme(THEMES[(i + 1) % THEMES.size].id)
+        Setting("theme", themesFor(isEInkDevice).firstOrNull { it.id == prefs.theme }?.label ?: "black and white") {
+            // Only themes this screen shows clearly (see themesFor).
+            val list = themesFor(isEInkDevice)
+            val i = list.indexOfFirst { it.id == prefs.theme }
+            prefs.setTheme(list[(i + 1) % list.size].id)
         },
         Setting("depth", when (prefs.depth) { 2 -> "2-bit · four tones"; 8 -> "8-bit · four tones and colour"; else -> "1-bit · two colours" }) {
             prefs.setDepth(when (prefs.depth) { 1 -> 2; 2 -> 8; else -> 1 })

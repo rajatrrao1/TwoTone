@@ -188,7 +188,8 @@ class Prefs(context: Context) {
      * refresh flash. Normal mode: text sizes follow the phone's own font size setting and
      * scale smoothly, and nothing flashes.
      */
-    val eInk: Boolean get() = when (screenMode) { 1 -> true; 2 -> false; else -> com.hmj.twotone.ui.isEInkDevice }
+    // Smooth text reads better, the Kompakt included, so that is the default everywhere now.
+    val eInk: Boolean get() = screenMode == 1
 
     fun setPixelSnap(v: Boolean) { _pixelSnap.value = v; sp.edit().putBoolean(KEY_PIXEL_SNAP, v).apply() }
     fun bumpFontStamp() {

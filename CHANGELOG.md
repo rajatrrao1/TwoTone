@@ -1,5 +1,12 @@
 # Changes
 
+## 1.17
+- Themes: on an E-ink screen only black and white, paper and terminal are offered. The
+  coloured ones turned the Kompakt's screen black (green "paper" shows as black there).
+- Quick settings tiles show only their icons, like Android (names appear while choosing).
+- Smooth text ("normal") is the default on every phone; sharp pixel sizes are a choice.
+  The E-ink clean refresh follows the phone, not the text setting.
+
 ## 1.16
 - Quick settings are tiles now, like Android's but in pixel style: wi-fi, mobile data,
   bluetooth, sound, do not disturb, torch, brightness, airplane, location, battery saver,

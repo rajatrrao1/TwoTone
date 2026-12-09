@@ -227,13 +227,14 @@ fun StatusPanelScreen(prefs: Prefs, status: PhoneStatus, onClock: () -> Unit, on
     val shown: List<Tile> = if (choosing) ALL_TILES.mapNotNull { tile(it.first) } else prefs.qsTiles.mapNotNull { tile(it) }
     PageColumn {
         PageHeader(if (choosing) "choose tiles" else "quick settings", onBack)
-        PagedList(shown.chunked(3), Modifier.weight(1f), resetKey = "$choosing ${shown.size}", rowSize = 52f) { row ->
-            Row(Modifier.fillMaxWidth().height(rowHeight(52f)).padding(horizontal = 8.dp, vertical = 4.dp)) {
+        PagedList(shown.chunked(3), Modifier.weight(1f), resetKey = "$choosing ${shown.size}", rowSize = 46f) { row ->
+            Row(Modifier.fillMaxWidth().height(rowHeight(46f)).padding(horizontal = 8.dp, vertical = 4.dp)) {
                 row.forEach { t ->
                     val chosen = t.id in prefs.qsTiles
                     QsTile(
                         t, Modifier.weight(1f).fillMaxHeight().padding(4.dp),
                         dim = choosing && !chosen,
+                        choosing = choosing,
                         onTap = { if (choosing) prefs.toggleQsTile(t.id) else t.tap() },
                         onHold = if (choosing) null else t.hold
                     )
@@ -252,7 +253,7 @@ fun StatusPanelScreen(prefs: Prefs, status: PhoneStatus, onClock: () -> Unit, on
 
 /** A tile: icon, name and state. Solid when on (in 8-bit, in the selection colour). */
 @Composable
-private fun QsTile(t: Tile, modifier: Modifier, dim: Boolean, onTap: () -> Unit, onHold: (() -> Unit)?) {
+private fun QsTile(t: Tile, modifier: Modifier, dim: Boolean, choosing: Boolean, onTap: () -> Unit, onHold: (() -> Unit)?) {
     val p = LocalPalette.current
     val solid = t.on && !dim
     val fill = if (solid) p.accent else p.paper
@@ -264,11 +265,13 @@ private fun QsTile(t: Tile, modifier: Modifier, dim: Boolean, onTap: () -> Unit,
         contentAlignment = Alignment.Center
     ) {
         CompositionLocalProvider(LocalPalette provides content) {
+            // Icons only, like Android's tiles. The name shows only while choosing tiles.
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(4.dp)) {
-                PixelGrid(t.icon, cell = 3.dp)
-                Spacer(Modifier.height(4.dp))
-                FitText(if (dim) "– " + t.label else t.label, textStyle(13f, bold = true, fixed = true).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), Modifier.fillMaxWidth())
-                FitText(if (dim) "not shown" else t.state, textStyle(12f, fixed = true).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), Modifier.fillMaxWidth())
+                PixelGrid(t.icon, cell = 4.dp)
+                if (choosing) {
+                    Spacer(Modifier.height(6.dp))
+                    FitText(t.label, textStyle(12f).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), Modifier.fillMaxWidth())
+                }
             }
         }
     }
