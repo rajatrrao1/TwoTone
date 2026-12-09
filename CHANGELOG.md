@@ -6,6 +6,8 @@
   quick settings such as wi-fi and bluetooth; hold it for Two
   Tone's own status page.
 - Sharper pixel icons: every dot is a whole number of screen pixels, with no blurred gaps.
+- Status bar adapts to what is in it: the time moves aside for the icons, and only past
+  that do the icons shrink a little. Nothing overlaps or gets cut off.
 
 ## 1.14
 - Focus: once started, the screen shows only the dial, with the front light at its lowest

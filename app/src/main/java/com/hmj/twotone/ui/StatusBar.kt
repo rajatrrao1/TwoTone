@@ -198,11 +198,13 @@ fun LauncherStatusBar(
     val is24h = DateFormat.is24HourFormat(ctx)
     val small = textStyle(14f, fixed = true)
     Column {
-        Row(
-            Modifier.fillMaxWidth().height(30.dp).press(onLongPress = onLongPress, onPress = onPress).padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Left, time and right are laid out by hand, so the bar adapts to how much is in it:
+        // the time sits in the middle while there's room, moves aside when the icons need the
+        // space, and only past that do the icons get a little smaller. Nothing overlaps.
+        androidx.compose.ui.layout.Layout(
+            modifier = Modifier.fillMaxWidth().height(30.dp).press(onLongPress = onLongPress, onPress = onPress).padding(horizontal = 12.dp),
+            content = {
+            Row( horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // The bell opens the notification list; it only shows when there is something.
                 if ("notifications" in items && notificationCount > 0) {
                     Row(
@@ -223,10 +225,10 @@ fun LauncherStatusBar(
                     now.format(DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h:mm")),
                     style = textStyle(18f, bold = true, fixed = true), maxLines = 1, softWrap = false
                 )
-            }
+            } else Box(Modifier)
             // The right half (the icons) has a tap of its own: quick settings, like Android's.
             Row(
-                Modifier.weight(1f).fillMaxHeight().let { m -> if (onRightPress != null) m.press(onLongPress = onLongPress, onPress = onRightPress) else m },
+                Modifier.fillMaxHeight().let { m -> if (onRightPress != null) m.press(onLongPress = onLongPress, onPress = onRightPress) else m },
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -244,6 +246,35 @@ fun LauncherStatusBar(
                     BasicText("${status.battery}%", style = small, maxLines = 1, softWrap = false)
                 }
                 if ("battery" in items && status.battery >= 0) BatteryIcon(status.battery, status.charging)
+            }
+        }
+        ) { ms, c ->
+            val w = c.maxWidth; val h = c.maxHeight
+            val loose = androidx.compose.ui.unit.Constraints(maxWidth = w, maxHeight = h)
+            val gap = 8.dp.roundToPx()
+            val time = ms[1].measure(loose)
+            val right = ms[2].measure(androidx.compose.ui.unit.Constraints(maxHeight = h))
+            val tw = time.width
+            val half = (w - tw) / 2
+            // Where the time goes, and how much room is left for the icons.
+            val rightRoom: Int
+            val timeX: Int
+            if (tw == 0) { rightRoom = w; timeX = 0 }
+            else if (right.width <= half - gap) { rightRoom = half - gap; timeX = half }
+            else { rightRoom = (w - tw - gap).coerceAtLeast(0); timeX = (w - minOf(right.width, rightRoom) - gap - tw).coerceAtLeast(0) }
+            val rightShown = minOf(right.width, rightRoom)
+            val scale = if (right.width > 0 && right.width > rightShown) rightShown.toFloat() / right.width else 1f
+            val leftMax = (if (tw > 0) timeX - gap else w - rightShown - gap).coerceAtLeast(0)
+            val left = ms[0].measure(androidx.compose.ui.unit.Constraints(maxWidth = leftMax, maxHeight = h))
+            layout(w, h) {
+                left.place(0, (h - left.height) / 2)
+                if (tw > 0) time.place(timeX, (h - time.height) / 2)
+                if (scale < 1f) {
+                    right.placeWithLayer(w - right.width, (h - right.height) / 2) {
+                        scaleX = scale; scaleY = scale
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
+                    }
+                } else right.place(w - right.width, (h - right.height) / 2)
             }
         }
         SolidRule(thickness = 2.dp)
