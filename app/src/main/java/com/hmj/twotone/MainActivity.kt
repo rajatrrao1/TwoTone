@@ -776,11 +776,26 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Home button → home; the music or alarm notification → that page. */
+    // Home going back to the focus clock, with a safety catch: if it would happen over and over
+    // (another screen fighting it), it stops and the clock is let go.
+    private val homeRedirects = ArrayDeque<Long>()
+    private fun homeRedirectAllowed(): Boolean {
+        val now = System.currentTimeMillis()
+        while (homeRedirects.isNotEmpty() && now - homeRedirects.first() > 15_000L) homeRedirects.removeFirst()
+        if (homeRedirects.size >= 3) {
+            com.hmj.twotone.clock.AlarmStore.setClockHeld(this, false)
+            homeRedirects.clear()
+            return false
+        }
+        homeRedirects.addLast(now)
+        return true
+    }
+
     private fun handleIntent(intent: Intent?) {
         when {
             intent == null -> Unit
             // Home pressed while the focus clock is held: straight back to the clock.
-            intent.hasCategory(Intent.CATEGORY_HOME) && com.hmj.twotone.clock.AlarmStore.clockHeld(this) ->
+            intent.hasCategory(Intent.CATEGORY_HOME) && com.hmj.twotone.clock.AlarmStore.clockHeld(this) && homeRedirectAllowed() ->
                 com.hmj.twotone.ui.openFullScreenTimer(this)
             intent.action == ACTION_OPEN_MUSIC -> { goHome(); push(Page.Music) }
             intent.action == ACTION_OPEN_CLOCK -> { goHome(); push(Page.Clock) }

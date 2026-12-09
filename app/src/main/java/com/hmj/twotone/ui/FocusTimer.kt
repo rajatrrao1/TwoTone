@@ -186,7 +186,6 @@ class FocusActivity : ComponentActivity() {
         // Held until back is held for 5 seconds: home comes straight back here, and the phone is
         // pinned to this page where Android allows it (no home, no recents, no top bar).
         AlarmStore.setClockHeld(this, true)
-        pin()
         // The front light at its lowest the whole time this page is up.
         window.attributes = window.attributes.apply { screenBrightness = MIN_LIGHT }
         setContent {
@@ -204,14 +203,6 @@ class FocusActivity : ComponentActivity() {
                         if (running) AlarmStore.focusTotalMs else 25 * 60_000L,
                         Modifier.fillMaxWidth().padding(28.dp)
                     )
-                    if (pinHint) {
-                        LaunchedEffect(Unit) { delay(20_000); pinHint = false }
-                        BasicText(
-                            "to block home and the top bar, turn on app pinning in Android's settings (security)",
-                            Modifier.align(Alignment.BottomCenter).padding(horizontal = 18.dp, vertical = 70.dp),
-                            style = textStyle(13f).copy(textAlign = TextAlign.Center)
-                        )
-                    }
                 }
             }
         }
@@ -241,11 +232,13 @@ class FocusActivity : ComponentActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(leave)
+        // Closed some other way (swiped away in the recent-apps screen, say): let go of it, so
+        // nothing keeps reopening it.
+        if (isFinishing && !isChangingConfigurations) AlarmStore.setClockHeld(this, false)
         super.onDestroy()
     }
 
     private var stay = false
-    private var pinHint by mutableStateOf(false)
 
     // Already open (it's a single page) and asked to stay: switch to stay mode.
     override fun onNewIntent(intent: Intent) {
@@ -263,16 +256,7 @@ class FocusActivity : ComponentActivity() {
         hideBars()
     }
 
-    private fun pin() {
-        try { startLockTask() } catch (e: Exception) { }
-        // If the phone didn't pin the page, say once how to let it (Android asks for this).
-        handler.postDelayed({
-            val am = getSystemService(android.app.ActivityManager::class.java)
-            if (am != null && am.lockTaskModeState == android.app.ActivityManager.LOCK_TASK_MODE_NONE && !isFinishing) {
-                pinHint = true
-            }
-        }, 1500)
-    }
+
 
     /** Android's status and navigation bars out of the way: only the dial shows. */
     private fun hideBars() {
@@ -288,7 +272,6 @@ class FocusActivity : ComponentActivity() {
         if (isFinishing) return
         AlarmStore.setClockHeld(this, false)
         AlarmStore.focusStay = false
-        try { stopLockTask() } catch (e: Exception) { }
         // The quiet stays only while a focus part is running.
         if (!(AlarmStore.focusEndsAt > System.currentTimeMillis() && !AlarmStore.focusIsBreak)) com.hmj.twotone.clock.Quiet.off(this)
         finish()

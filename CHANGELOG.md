@@ -3,9 +3,10 @@
 ## 1.14
 - Focus: once started, the screen shows only the dial, with the front light at its lowest
   and the screen kept on. The only way out is holding back for 5 seconds (the timer keeps
-  running; stop it from the focus page). Home goes straight back to the clock, and the page
-  is pinned where Android allows it (app pinning on), so the top bar and recents are blocked
-  too. Opening focus while a timer runs goes straight to the full-screen clock.
+  running; stop it from the focus page). Home goes straight back to the clock (with a
+  safety catch against reopening over and over). No pinning: it could hang the phone when
+  the recent-apps button was pressed. Closing the clock from recent apps lets it go.
+  Opening focus while a timer runs goes straight to the full-screen clock.
 - Stay in focus shows only the dial. Hold anywhere for leave, stop and the light.
 - Text no longer gets cut off in rows, headings and section bars: a line that's too long
   shrinks a little to fit.
