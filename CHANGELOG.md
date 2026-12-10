@@ -1,5 +1,11 @@
 # Changes
 
+## 1.19
+- Twelve more fonts, all free to use (SIL Open Font Licence, from Google Fonts):
+  pixel: silkscreen, press start, vt323, pixelify; smooth: atkinson (made for easy
+  reading), inter, space grotesk, literata (a book font); typewriter: space mono, plex mono,
+  jetbrains mono, courier prime. Each has its real bold. Choose in settings › font.
+
 ## 1.18
 - Depth now sets how fine everything is drawn, not only the colours. 1-bit: sharp pixel text,
   chunky icons and pictures in two colours. 2-bit: smooth text, icons drawn finer, pictures
