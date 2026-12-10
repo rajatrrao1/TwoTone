@@ -298,6 +298,97 @@ object Music {
         appContext = context.applicationContext
         tracks = withContext(Dispatchers.IO) { query(context) }
         restore(context.applicationContext)
+        watchLibrary(context.applicationContext)
+    }
+
+    // ---- keeping the library up to date --------------------------------------
+
+    private var watching = false
+
+    /**
+     * Android keeps a list of the music on the phone; whenever it changes (songs added, removed
+     * or retagged), the library here follows, a couple of seconds later.
+     */
+    private fun watchLibrary(ctx: Context) {
+        if (watching) return
+        watching = true
+        val reload = Runnable {
+            Thread {
+                val fresh = query(ctx)
+                handler.post { tracks = fresh }
+            }.start()
+        }
+        try {
+            ctx.contentResolver.registerContentObserver(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true,
+                object : android.database.ContentObserver(handler) {
+                    override fun onChange(selfChange: Boolean) {
+                        handler.removeCallbacks(reload)
+                        handler.postDelayed(reload, 2_000L)
+                    }
+                }
+            )
+        } catch (e: Exception) { watching = false }
+    }
+
+    /** What the last library update found, in words. */
+    var lastScan by mutableStateOf("")
+        private set
+    var scanning by mutableStateOf(false)
+        private set
+
+    private val AUDIO = setOf("mp3", "flac", "m4a", "aac", "ogg", "oga", "opus", "wav", "wma", "alac", "aiff", "aif", "ape", "mka")
+
+    /**
+     * Makes Android look at the music files again. Files copied by some apps (file managers,
+     * sync apps), or changed in place, are only noticed by Android after this. Then the
+     * library reloads. Call off the main thread.
+     */
+    fun updateLibrary(context: Context) {
+        val ctx = context.applicationContext
+        handler.post { scanning = true; lastScan = "looking for music…" }
+        val roots = listOfNotNull(
+            android.os.Environment.getExternalStorageDirectory(),
+        ) + (ctx.getExternalFilesDirs(null).mapNotNull { d ->
+            // SD cards: the part of the path before "/Android/data/…"
+            d?.absolutePath?.substringBefore("/Android/")?.let { java.io.File(it) }
+        })
+        val found = mutableListOf<String>()
+        fun walk(dir: java.io.File, depth: Int) {
+            if (depth > 8 || found.size > 20_000) return
+            val kids = try { dir.listFiles() } catch (e: Exception) { null } ?: return
+            for (f in kids) {
+                if (f.name.startsWith(".") || (depth == 0 && f.name == "Android")) continue
+                if (f.isDirectory) walk(f, depth + 1)
+                else if (f.extension.lowercase() in AUDIO) found += f.absolutePath
+            }
+        }
+        roots.distinctBy { it.absolutePath }.forEach { walk(it, 0) }
+        val before = tracks.size
+        if (found.isEmpty()) {
+            val fresh = query(ctx)
+            handler.post { tracks = fresh; scanning = false; lastScan = "no music files found to check" }
+            return
+        }
+        var left = found.size
+        android.media.MediaScannerConnection.scanFile(ctx, found.toTypedArray(), null) { _, _ ->
+            synchronized(this) {
+                left--
+                if (left == 0) {
+                    val fresh = query(ctx)
+                    handler.post {
+                        tracks = fresh
+                        scanning = false
+                        val diff = fresh.size - before
+                        lastScan = "${fresh.size} songs" + when {
+                            diff > 0 -> " · $diff new"
+                            diff < 0 -> " · ${-diff} gone"
+                            else -> " · up to date"
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // ---- picking up where you left off -------------------------------------

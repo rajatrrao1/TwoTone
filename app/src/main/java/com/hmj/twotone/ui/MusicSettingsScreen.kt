@@ -33,6 +33,9 @@ fun MusicSettingsScreen(onFolder: () -> Unit, onBack: () -> Unit) {
 
     val rows = listOf(
         // touchwheel → touch → both → touchwheel
+        MusicSetting("update the library", if (Music.scanning) "looking…" else Music.lastScan.ifEmpty { "${Music.tracks.size} songs" }) {
+            if (!Music.scanning) Thread { Music.updateLibrary(ctx) }.start()
+        },
         MusicSetting("scroll with", MusicSettings.scrollMode.label) {
             val all = ScrollMode.entries
             MusicSettings.setScrollMode(ctx, all[(all.indexOf(MusicSettings.scrollMode) + 1) % all.size])

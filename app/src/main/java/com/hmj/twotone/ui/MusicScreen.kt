@@ -124,6 +124,12 @@ fun MusicScreen(onBack: () -> Unit, onSettings: () -> Unit) {
         MusicSettings.load(ctx)
         Playlists.load(ctx)
         Music.load(ctx)
+        // Once every few hours, quietly have Android look for new or changed music files.
+        val sp = ctx.getSharedPreferences("twotone_music", android.content.Context.MODE_PRIVATE)
+        if (System.currentTimeMillis() - sp.getLong("lastLibraryScan", 0L) > 4 * 3_600_000L && !Music.scanning) {
+            sp.edit().putLong("lastLibraryScan", System.currentTimeMillis()).apply()
+            Thread { Music.updateLibrary(ctx) }.start()
+        }
     }
     AskForNotificationsOnce()
 

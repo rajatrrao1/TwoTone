@@ -1,5 +1,10 @@
 # Changes
 
+## 1.20
+- Music library keeps itself up to date: it follows Android's list of music as it changes,
+  and every few hours (when music opens) has Android look for new or changed files.
+  Music settings › "update the library" does it straight away.
+
 ## 1.19
 - Twelve more fonts, all free to use (SIL Open Font Licence, from Google Fonts):
   pixel: silkscreen, press start, vt323, pixelify; smooth: atkinson (made for easy
