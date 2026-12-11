@@ -109,7 +109,7 @@ fun audioPermission(): String =
 
 /** The music player: a list above, a click wheel below. Menu goes back. */
 @Composable
-fun MusicScreen(onBack: () -> Unit, onSettings: () -> Unit) {
+fun MusicScreen(onBack: () -> Unit, onSettings: () -> Unit, onStats: () -> Unit = {}) {
     val ctx = LocalContext.current
     val gate = rememberPermissionGate(listOf(audioPermission()))
     if (!gate.granted) {
@@ -440,6 +440,7 @@ fun MusicScreen(onBack: () -> Unit, onSettings: () -> Unit) {
             add(MEntry("playlists", "${Playlists.all.size}") { push(playlistsLevel()) })
             add(MEntry("shuffle", if (MusicSettings.shuffle) "on" else "off") { Music.setShuffle(ctx, !MusicSettings.shuffle) })
             add(MEntry("repeat", MusicSettings.repeat.label) { Music.cycleRepeat(ctx) })
+            add(MEntry("listening") { resumeSelected = selected; onStats() })
             add(MEntry("settings") { resumeSelected = selected; onSettings() })
         }
     }

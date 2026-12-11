@@ -1,5 +1,11 @@
 # Changes
 
+## 1.22
+- Music › listening: your listening by month, by year and all time, like Spotify's summary:
+  time listened, plays, top artists, songs and albums, when in the day you listen, your
+  busiest day and artists new to you. Counted on the phone only; a song counts as played
+  after 30 seconds.
+
 ## 1.21
 - Fonts: back to the unscii fonts and the phone's own, plus silkscreen. Silkscreen is now
   drawn at a corrected size: its letters are half as wide again as unscii 16's and its lines

@@ -299,6 +299,7 @@ object Music {
         tracks = withContext(Dispatchers.IO) { query(context) }
         restore(context.applicationContext)
         watchLibrary(context.applicationContext)
+        Listening.start(context.applicationContext)
     }
 
     // ---- keeping the library up to date --------------------------------------

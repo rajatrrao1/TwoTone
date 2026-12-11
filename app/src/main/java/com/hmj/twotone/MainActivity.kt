@@ -118,6 +118,7 @@ sealed interface Page {
     data class PickApp(val section: Section) : Page
     data object Clock : Page
     data object MusicSettings : Page
+    data object MusicStats : Page
     data object MusicFolder : Page
     data object Books : Page
     data object News : Page
@@ -557,7 +558,8 @@ class MainActivity : ComponentActivity() {
                 onBack = ::pop
             )
 
-            Page.Music -> MusicScreen(onBack = ::pop, onSettings = { push(Page.MusicSettings) })
+            Page.Music -> MusicScreen(onBack = ::pop, onSettings = { push(Page.MusicSettings) }, onStats = { push(Page.MusicStats) })
+            Page.MusicStats -> com.hmj.twotone.ui.MusicStatsScreen(onBack = ::pop)
 
             Page.MusicSettings -> MusicSettingsScreen(onFolder = { push(Page.MusicFolder) }, onBack = ::pop)
 
