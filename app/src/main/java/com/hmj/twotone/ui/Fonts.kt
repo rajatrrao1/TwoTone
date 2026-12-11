@@ -13,7 +13,13 @@ class FontChoice(
     /** A separate bold file, if the family has one. */
     val bold: String? = null,
     /** One file with every weight in it (bold comes from the same file). */
-    val variable: Boolean = false
+    val variable: Boolean = false,
+    /**
+     * How big to draw it compared with unscii 16, so its words take about the same room.
+     * Silkscreen's letters are half as wide again as unscii 16's and its lines taller, so at
+     * the same size it spilled out of rows and overlapped (worse at medium and large text).
+     */
+    val scale: Float = 1f
 )
 
 /**
@@ -27,20 +33,8 @@ val FONTS = listOf(
     FontChoice("thin", "unscii thin", 8f, "8×8 · thin strokes", "unscii-8-thin.ttf"),
     FontChoice("mcr", "unscii mcr", 8f, "8×8 · machine-readable look", "unscii-8-mcr.ttf"),
     FontChoice("fantasy", "unscii fantasy", 8f, "8×8 · decorative", "unscii-8-fantasy.ttf"),
-    // Pixel fonts from Google Fonts (SIL Open Font Licence; licences in assets/fonts/licences)
-    FontChoice("silkscreen", "silkscreen", 8f, "pixel · small capitals, very clean", "Silkscreen-Regular.ttf", bold = "Silkscreen-Bold.ttf"),
-    FontChoice("pressstart", "press start", 8f, "pixel · arcade games", "PressStart2P-Regular.ttf"),
-    FontChoice("vt323", "vt323", 0f, "pixel · old terminal screen", "VT323-Regular.ttf"),
-    FontChoice("pixelify", "pixelify", 0f, "pixel · rounder, friendly", "PixelifySans.ttf", variable = true),
-    // Smooth fonts, also from Google Fonts (SIL Open Font Licence)
-    FontChoice("atkinson", "atkinson", 0f, "made to be easy to read", "AtkinsonHyperlegible-Regular.ttf", bold = "AtkinsonHyperlegible-Bold.ttf"),
-    FontChoice("inter", "inter", 0f, "clean and modern", "Inter.ttf", variable = true),
-    FontChoice("grotesk", "space grotesk", 0f, "modern with character", "SpaceGrotesk.ttf", variable = true),
-    FontChoice("literata", "literata", 0f, "a book font, for reading", "Literata.ttf", variable = true),
-    FontChoice("spacemono", "space mono", 0f, "typewriter, geometric", "SpaceMono-Regular.ttf", bold = "SpaceMono-Bold.ttf"),
-    FontChoice("plexmono", "plex mono", 0f, "typewriter, calm", "IBMPlexMono-Regular.ttf", bold = "IBMPlexMono-Bold.ttf"),
-    FontChoice("jetbrains", "jetbrains mono", 0f, "typewriter, tall and clear", "JetBrainsMono.ttf", variable = true),
-    FontChoice("courier", "courier prime", 0f, "typewriter, classic", "CourierPrime-Regular.ttf", bold = "CourierPrime-Bold.ttf"),
+    // From Google Fonts (SIL Open Font Licence; licence in assets/fonts/licences)
+    FontChoice("silkscreen", "silkscreen", 8f, "pixel · small capitals, very clean", "Silkscreen-Regular.ttf", bold = "Silkscreen-Bold.ttf", scale = 0.68f),
     FontChoice("mono", "mono", 0f, "the phone's typewriter font"),
     FontChoice("sans", "sans", 0f, "the phone's plain font"),
     FontChoice("serif", "serif", 0f, "the phone's book font"),
@@ -59,6 +53,9 @@ fun isAssetFontPresent(context: Context, choice: String): Boolean {
 
 fun fontLabel(choice: String): String =
     FONTS.firstOrNull { it.id == choice }?.label ?: if (choice == "custom") "your file" else "mono"
+
+/** How much to scale a font's size so it takes the room unscii 16 would (1 for most). */
+fun fontScale(choice: String): Float = FONTS.firstOrNull { it.id == choice }?.scale ?: 1f
 
 /** The pixel grid of a font in px, or 0 for an ordinary font. */
 fun pixelGrid(choice: String, slot: FontSlot, snapCustom: Boolean): Float =

@@ -1,5 +1,10 @@
 # Changes
 
+## 1.21
+- Fonts: back to the unscii fonts and the phone's own, plus silkscreen. Silkscreen is now
+  drawn at a corrected size: its letters are half as wide again as unscii 16's and its lines
+  taller, so at the same size it spilled out of rows (notifications, home) at medium text.
+
 ## 1.20
 - Music library keeps itself up to date: it follows Android's list of music as it changes,
   and every few hours (when music opens) has Android look for new or changed files.

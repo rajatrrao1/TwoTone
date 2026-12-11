@@ -22,6 +22,7 @@ fun LauncherTheme(ctx: Context, prefs: Prefs, resumeTick: Int, content: @Composa
         LocalTextSizeStep provides prefs.textSize,
         LocalFontFamily provides font,
         LocalSmallFontFamily provides small,
+        LocalFontScales provides com.hmj.twotone.ui.FontScales(com.hmj.twotone.ui.fontScale(prefs.font), com.hmj.twotone.ui.fontScale(smallChoice)),
         LocalOwnStatusBar provides false,
         LocalResumeTick provides resumeTick,
         LocalPixelGrids provides if (!prefs.eInk) PixelGrids(0f, 0f) else PixelGrids(

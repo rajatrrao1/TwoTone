@@ -99,6 +99,10 @@ val LocalSmallFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Mon
  * Text sizes snap to whole multiples of it so pixel fonts stay sharp.
  */
 data class PixelGrids(val large: Float, val small: Float)
+
+/** Per-font size correction for large and small text (see FontChoice.scale). */
+data class FontScales(val large: Float = 1f, val small: Float = 1f)
+val LocalFontScales = staticCompositionLocalOf { FontScales() }
 val LocalPixelGrids = staticCompositionLocalOf { PixelGrids(0f, 0f) }
 
 /** True when the launcher draws its own status bar (so page headers leave the time out). */
@@ -159,6 +163,7 @@ fun textStyle(size: Float, bold: Boolean = false, color: Color? = null, fixed: B
     val grids = LocalPixelGrids.current
     // Small text may use its own face: UNSCII 8 next to UNSCII 16, so 24 px stays sharp (3 × 8).
     val grid = if (role == 0) grids.small else grids.large
+    val faceScale = LocalFontScales.current.let { if (role == 0) it.small else it.large }
     val sizeSp = if (grid > 0f) {
         val step = if (fixed) 1 else LocalTextSizeStep.current.coerceIn(0, PIXEL_SIZES.lastIndex)
         // Snap down to the face's grid, never below one grid step.
@@ -166,12 +171,12 @@ fun textStyle(size: Float, bold: Boolean = false, color: Color? = null, fixed: B
         // UNSCII 8's letters fill more of their size, so 16 px of it already reads
         // clearly larger than 16 px of UNSCII 16, and clearly smaller than 32 px of it.
         val separateSmallFace = role == 0 && grids.small != grids.large
-        val wanted = if (separateSmallFace) SMALL_FACE_SIZES[step] else PIXEL_SIZES[step][role]
+        val wanted = (if (separateSmallFace) SMALL_FACE_SIZES[step] else PIXEL_SIZES[step][role]) * faceScale
         val px = maxOf(grid, kotlin.math.floor(wanted / grid) * grid)
         px / (density.density * density.fontScale)
     } else {
         val userScale = if (fixed) 1f else LocalTextScale.current
-        size * (if (role == 0) 1f + (userScale - 1f) * 0.5f else userScale)
+        size * faceScale * (if (role == 0) 1f + (userScale - 1f) * 0.5f else userScale)
     }
     return TextStyle(
         color = color ?: LocalPalette.current.ink,

@@ -64,6 +64,7 @@ import com.hmj.twotone.ui.LocalOwnStatusBar
 import androidx.compose.foundation.layout.statusBarsPadding
 import com.hmj.twotone.ui.pixelGrid
 import com.hmj.twotone.ui.LocalSmallFontFamily
+import com.hmj.twotone.ui.LocalFontScales
 import com.hmj.twotone.ui.AppsScreen
 import com.hmj.twotone.ui.CalendarScreen
 import com.hmj.twotone.ui.ClockStyle
@@ -273,6 +274,7 @@ class MainActivity : ComponentActivity() {
                 LocalTextSizeStep provides prefs.textSize,
                 LocalFontFamily provides font,
                 LocalSmallFontFamily provides smallFont,
+                LocalFontScales provides com.hmj.twotone.ui.FontScales(com.hmj.twotone.ui.fontScale(prefs.font), com.hmj.twotone.ui.fontScale(smallChoice)),
                 LocalOwnStatusBar provides prefs.ownStatusBar,
                 // Normal screens: no pixel sizes, so text follows the phone's font size and fits.
                 LocalPixelGrids provides if (!prefs.eInk) PixelGrids(0f, 0f) else PixelGrids(

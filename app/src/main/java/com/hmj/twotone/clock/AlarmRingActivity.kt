@@ -33,6 +33,7 @@ import com.hmj.twotone.ui.LocalFontFamily
 import com.hmj.twotone.ui.LocalPalette
 import com.hmj.twotone.ui.LocalPixelGrids
 import com.hmj.twotone.ui.LocalSmallFontFamily
+import com.hmj.twotone.ui.LocalFontScales
 import com.hmj.twotone.ui.PaperOnInk
 import com.hmj.twotone.ui.PixelGrids
 import com.hmj.twotone.ui.PixelText
@@ -67,6 +68,7 @@ class AlarmRingActivity : ComponentActivity() {
                 LocalPalette provides palette,
                 LocalFontFamily provides big,
                 LocalSmallFontFamily provides small,
+                LocalFontScales provides com.hmj.twotone.ui.FontScales(com.hmj.twotone.ui.fontScale(prefs.font), com.hmj.twotone.ui.fontScale(smallChoice)),
                 LocalPixelGrids provides if (!prefs.eInk) PixelGrids(0f, 0f) else PixelGrids(
                     pixelGrid(prefs.font, FontSlot.LARGE, prefs.pixelSnap),
                     pixelGrid(smallChoice, FontSlot.LARGE, prefs.pixelSnap)
