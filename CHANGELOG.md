@@ -1,5 +1,14 @@
 # Changes
 
+## 1.23
+- Music reads FLAC, WAV and AIFF tags itself: title, artist, album, album artist, track
+  number and length (FLAC Vorbis comments, WAV LIST/INFO and id3 chunks, AIFF ID3/NAME).
+  Android often leaves WAVs as "unknown artist" with the file name as the title.
+- Files without tags get their title from the file name and their artist and album from the
+  folders (Music/Artist/Album/).
+- FLAC/WAV/AIFF files Android didn't mark as music now show up too (not ringtones, alarms,
+  notifications or voice recordings).
+
 ## 1.22
 - Music › listening: your listening by month, by year and all time, like Spotify's summary:
   time listened, plays, top artists, songs and albums, when in the day you listen, your

@@ -597,18 +597,37 @@ object Music {
             MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.TRACK,
             MediaStore.Audio.Media.DURATION,
-            if (android.os.Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
+            if (android.os.Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA,
+            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.MIME_TYPE,
+            MediaStore.Audio.Media.DATE_MODIFIED
         )
         val out = mutableListOf<Track>()
         try {
             context.contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 projection,
-                "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                // Music, plus FLAC/WAV/AIFF files Android didn't mark as music (it often doesn't
+                // for WAV), leaving out ringtones, alarms, notifications and voice recordings.
+                "(${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.MIME_TYPE} IN " +
+                    "('audio/flac','audio/x-flac','audio/wav','audio/x-wav','audio/wave','audio/vnd.wave','audio/aiff','audio/x-aiff'))" +
+                    " AND ${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND ${MediaStore.Audio.Media.IS_ALARM} = 0" +
+                    " AND ${MediaStore.Audio.Media.IS_NOTIFICATION} = 0",
                 null,
                 "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
             )?.use { c ->
                 while (c.moveToNext()) {
+                    val folderPath = c.getString(7)?.let { path ->
+                        if (android.os.Build.VERSION.SDK_INT >= 29) path
+                        else path.substringBeforeLast('/', "").substringAfter("/emulated/0/", path.substringBeforeLast('/', "")) + "/"
+                    }.orEmpty()
+                    if (folderPath.startsWith("Recordings", ignoreCase = true)) continue  // voice recorder files
+                    val name = c.getString(8).orEmpty()
+                    if (Tags.wants(name, c.getString(9))) {
+                        out += tagged(context, c.getLong(0), name, folderPath, c.getLong(10),
+                            c.getString(1), c.getString(2), c.getString(3), c.getLong(4), c.getInt(5) % 1000, c.getLong(6))
+                        continue
+                    }
                     out += Track(
                         id = c.getLong(0),
                         title = c.getString(1) ?: "untitled",
@@ -627,6 +646,39 @@ object Music {
         } catch (e: SecurityException) {
             return emptyList()
         }
-        return out
+        Tags.flush(context)
+        return out.sortedBy { it.title.lowercase() }
+    }
+
+    /**
+     * A FLAC/WAV/AIFF song: the file's own tags win over what Android guessed. With no tags,
+     * the title comes from the file name ("03 - Song.wav" → "Song") and the artist and album
+     * from the folders (Music/Artist/Album/).
+     */
+    private fun tagged(
+        ctx: Context, id: Long, name: String, folder: String, modified: Long,
+        msTitle: String?, msArtist: String?, msAlbum: String?, albumId: Long, msTrack: Int, msDuration: Long
+    ): Track {
+        val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+        val t = Tags.read(ctx, uri, "$id:$modified")
+        val base = name.substringBeforeLast('.')
+        val dirs = folder.trim('/').split('/').filter { it.isNotBlank() }
+        val folderAlbum = dirs.lastOrNull()?.takeIf { dirs.size >= 2 }
+        val folderArtist = dirs.getOrNull(dirs.size - 2)?.takeIf { dirs.size >= 3 }
+        val fromName = base.replace(Regex("^\\s*\\d{1,3}\\s*[-._ ]\\s*"), "").trim().ifEmpty { base }
+        val androidArtist = msArtist?.takeUnless { it.isBlank() || it == "<unknown>" }
+        val androidTitle = msTitle?.takeUnless { it.isBlank() || it == base || it == name }
+        val androidAlbum = msAlbum?.takeUnless { it.isBlank() || it == dirs.lastOrNull() || it == "<unknown>" }
+        return Track(
+            id = id,
+            title = t?.title ?: androidTitle ?: fromName,
+            artist = t?.artist ?: androidArtist ?: t?.albumArtist ?: folderArtist ?: "unknown artist",
+            album = t?.album ?: androidAlbum ?: folderAlbum ?: msAlbum?.takeUnless { it.isBlank() } ?: "unknown album",
+            albumId = albumId,
+            trackNo = t?.trackNo?.takeIf { it > 0 } ?: msTrack.takeIf { it > 0 }
+                ?: Regex("^\\s*(\\d{1,3})").find(base)?.groupValues?.get(1)?.toIntOrNull() ?: 0,
+            durationMs = msDuration.takeIf { it > 0 } ?: t?.durationMs ?: 0,
+            folder = folder
+        )
     }
 }
