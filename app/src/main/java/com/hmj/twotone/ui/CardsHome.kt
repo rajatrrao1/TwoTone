@@ -327,7 +327,7 @@ private class WidgetData(
 )
 
 private class CoffeeNow(val bean: String, val roaster: String, val lastCup: Long?, val cupsToday: Int)
-private class ListenNow(val seconds: Long, val topArtist: String?, val topSong: String?)
+private class ListenNow(val seconds: Int, val topArtist: String?, val topSong: String?)
 
 @Composable
 private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (String) -> Unit) {
