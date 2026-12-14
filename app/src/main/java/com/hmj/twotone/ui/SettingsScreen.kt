@@ -55,6 +55,19 @@ fun SettingsScreen(
         Setting("depth", when (prefs.depth) { 2 -> "2-bit · smooth, four tones"; 8 -> "8-bit · smooth, colour"; else -> "1-bit · pixels, two colours" }) {
             prefs.setDepth(when (prefs.depth) { 1 -> 2; 2 -> 8; else -> 1 })
         },
+        Setting("home layout", if (prefs.homeLayout == "cards") "cards" else "ledger") {
+            prefs.setHomeLayout(if (prefs.homeLayout == "cards") "ledger" else "cards")
+        },
+        *(if (prefs.homeLayout == "cards") arrayOf(
+            Setting("small card", HomeWidget.of(prefs.homeSmall, HomeWidget.CLOCK).label) {
+                val l = HomeWidget.small; val i = l.indexOf(HomeWidget.of(prefs.homeSmall, HomeWidget.CLOCK))
+                prefs.setHomeSmall(l[(i + 1) % l.size].id)
+            },
+            Setting("wide card", HomeWidget.of(prefs.homeWide, HomeWidget.NOTES).label) {
+                val l = HomeWidget.wide; val i = l.indexOf(HomeWidget.of(prefs.homeWide, HomeWidget.NOTES))
+                prefs.setHomeWide(l[(i + 1) % l.size].id)
+            }
+        ) else emptyArray()),
         Setting("weather on home", onOff(prefs.showWeather)) { prefs.setShowWeather(!prefs.showWeather) },
         Setting("calendar on home", onOff(prefs.showCalendar)) { prefs.setShowCalendar(!prefs.showCalendar) },
         Setting("weather place", prefs.place?.name?.substringBefore(",") ?: "none", onWeatherPlace),

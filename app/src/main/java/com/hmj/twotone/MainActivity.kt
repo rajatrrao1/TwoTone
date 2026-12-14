@@ -349,7 +349,31 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun PageContent(page: Page) {
         when (page) {
-            Page.Home -> HomeScreen(
+            Page.Home -> if (prefs.homeLayout == "cards") com.hmj.twotone.ui.CardsHome(
+                rows = homeRows(),
+                small = com.hmj.twotone.ui.HomeWidget.of(prefs.homeSmall, com.hmj.twotone.ui.HomeWidget.CLOCK),
+                wide = com.hmj.twotone.ui.HomeWidget.of(prefs.homeWide, com.hmj.twotone.ui.HomeWidget.NOTES),
+                forecast = forecast.value,
+                hasPlace = prefs.place != null,
+                events = homeEvents.value,
+                notes = notes.notes,
+                reloadNotes = { notes.reload() },
+                onOpen = { t ->
+                    when (t) {
+                        com.hmj.twotone.ui.HomeTarget.CLOCK -> openSection(Section.CLOCK)
+                        com.hmj.twotone.ui.HomeTarget.WEATHER -> openSection(Section.WEATHER)
+                        com.hmj.twotone.ui.HomeTarget.NOTES -> openSection(Section.NOTES)
+                        com.hmj.twotone.ui.HomeTarget.COFFEE -> openSection(Section.COFFEE)
+                        com.hmj.twotone.ui.HomeTarget.CALENDAR -> openSection(Section.CALENDAR)
+                        com.hmj.twotone.ui.HomeTarget.MUSIC -> openSection(Section.MUSIC)
+                        com.hmj.twotone.ui.HomeTarget.LISTENING -> { push(Page.Music); push(Page.MusicStats) }
+                        com.hmj.twotone.ui.HomeTarget.BATTERY -> try {
+                            startActivity(android.content.Intent(android.content.Intent.ACTION_POWER_USAGE_SUMMARY))
+                        } catch (e: Exception) { }
+                    }
+                },
+                onNote = { path -> push(Page.Notes); push(Page.NoteEdit(path)) }
+            ) else HomeScreen(
                 rows = homeRows(),
                 clockStyle = ClockStyle.of(prefs.clock),
                 showWeather = prefs.showWeather,

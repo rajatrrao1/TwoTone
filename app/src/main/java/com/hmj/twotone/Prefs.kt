@@ -27,6 +27,16 @@ class Prefs(context: Context) {
     private val _clock = mutableStateOf(sp.getString(KEY_CLOCK, "pixel") ?: "pixel")
     private val _showWeather = mutableStateOf(sp.getBoolean(KEY_SHOW_WEATHER, true))
     private val _showCalendar = mutableStateOf(sp.getBoolean(KEY_SHOW_CALENDAR, true))
+    private val _homeLayout = mutableStateOf(sp.getString("homeLayout", "ledger") ?: "ledger")
+    private val _homeSmall = mutableStateOf(sp.getString("homeSmall", "clock") ?: "clock")
+    private val _homeWide = mutableStateOf(sp.getString("homeWide", "notes") ?: "notes")
+    /** "ledger" (the list, like 1bit) or "cards". */
+    val homeLayout: String get() = _homeLayout.value
+    val homeSmall: String get() = _homeSmall.value
+    val homeWide: String get() = _homeWide.value
+    fun setHomeLayout(v: String) { _homeLayout.value = v; sp.edit().putString("homeLayout", v).apply() }
+    fun setHomeSmall(v: String) { _homeSmall.value = v; sp.edit().putString("homeSmall", v).apply() }
+    fun setHomeWide(v: String) { _homeWide.value = v; sp.edit().putString("homeWide", v).apply() }
     private val _volumePaging = mutableStateOf(sp.getBoolean(KEY_VOLUME_PAGING, true))
     private val _sectionApps = mutableStateOf(
         Section.entries.mapNotNull { s -> sp.getString(sectionKey(s), null)?.let { s to it } }.toMap()

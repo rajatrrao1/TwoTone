@@ -1,5 +1,12 @@
 # Changes
 
+## 1.24
+- Two home layouts (settings › home layout): "ledger", the list like 1bit, and "cards":
+  rounded cards with a small card you choose (clock, weather, notes, coffee, listening or
+  battery), today's calendar, Two Tone's music with back/play/next, a wide card you choose
+  (notes, coffee, listening, weather or nothing) and your home list as buttons (swipe
+  sideways for more).
+
 ## 1.23
 - Music reads FLAC, WAV and AIFF tags itself: title, artist, album, album artist, track
   number and length (FLAC Vorbis comments, WAV LIST/INFO and id3 chunks, AIFF ID3/NAME).
