@@ -120,6 +120,7 @@ sealed interface Page {
     data object MusicSettings : Page
     data object MusicStats : Page
     data class CardChooser(val slot: String) : Page
+    data class ButtonEdit(val key: String) : Page
     data object MusicFolder : Page
     data object Books : Page
     data object News : Page
@@ -377,6 +378,8 @@ class MainActivity : ComponentActivity() {
                 homeNote = prefs.homeNote,
                 onPinNote = { prefs.setHomeNote(it) },
                 onChoose = { push(Page.CardChooser(it)) },
+                onEditButton = { push(Page.ButtonEdit(it)) },
+                onSearch = { push(Page.Search) },
                 onToggleTask = { n, line ->
                     val lines = n.text.lines().toMutableList()
                     val m = com.hmj.twotone.notes.Note.TASK.find(lines[line])
@@ -402,6 +405,25 @@ class MainActivity : ComponentActivity() {
                 onMusic = { openSection(Section.MUSIC) },
                 onSearch = { push(Page.Search) }
             )
+
+            is Page.ButtonEdit -> {
+                val list = prefs.pinned
+                val i = list.indexOf(page.key)
+                val app = apps.value.firstOrNull { it.key == page.key }
+                fun move(by: Int) {
+                    val l = prefs.pinned.toMutableList(); val a = l.indexOf(page.key); val b = a + by
+                    if (a >= 0 && b in l.indices) { l[a] = l[b].also { l[b] = l[a] }; prefs.setPinned(l) }
+                }
+                com.hmj.twotone.ui.ButtonEditScreen(
+                    label = labelOf(page.key),
+                    canRename = app != null,
+                    canEarlier = i > 0, canLater = i in 0 until list.lastIndex,
+                    onEarlier = { move(-1) }, onLater = { move(1) },
+                    onRename = { n -> app?.let { prefs.rename(it.key, n) } },
+                    onRemove = { prefs.setPinned(prefs.pinned - page.key); pop() },
+                    onBack = ::pop
+                )
+            }
 
             is Page.CardChooser -> {
                 val small = page.slot == "small"

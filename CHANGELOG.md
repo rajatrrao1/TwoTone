@@ -1,5 +1,14 @@
 # Changes
 
+## 1.27
+- Cards home: hold a button to move it, rename it (apps) or take it off home.
+- Cards home: pull the page down to search.
+- Today card shows tomorrow once nothing is left today.
+- Clock card shows the next alarm.
+- Coffee card: "+ cup" logs a cup with the beans' usual recipe in one tap.
+- Less battery: the cards home redraws each minute only with the clock card (else every
+  five minutes), and the music bar moves every 15 seconds while playing, not at all when paused.
+
 ## 1.26
 - Cards home: weather cards show the picture still; it only moves in the weather app.
 - Hold the small or wide card to choose what it shows. For notes, the same page picks

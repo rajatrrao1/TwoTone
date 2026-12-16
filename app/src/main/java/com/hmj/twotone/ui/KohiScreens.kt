@@ -539,3 +539,23 @@ private fun BrewsByDayPage(brews: List<DailyBrew>, onDelete: (DailyBrew) -> Unit
         FooterLine(if (KohiLink.live) "the same brews as in coffee · hold a cup to delete it" else "with the coffee app's own brews · hold a cup logged here to delete it")
     }
 }
+
+
+/**
+ * Logs one cup of [bean] with its usual recipe, today, now: the "+ cup" on the home coffee
+ * card. Call off the main thread. Returns null when saved, otherwise what went wrong.
+ */
+fun quickCup(ctx: android.content.Context, bean: com.hmj.twotone.coffee.KohiBean): String? = try {
+    val cup = com.hmj.twotone.coffee.Cup.startingFrom(bean)
+    val now = System.currentTimeMillis()
+    if (com.hmj.twotone.coffee.KohiLink.live) {
+        com.hmj.twotone.coffee.KohiLink.putBrew(ctx, bean.id, cup.toBrew().apply { this.at = now })
+    } else {
+        com.hmj.twotone.coffee.KohiLink.saveBrews(ctx, add = com.hmj.twotone.coffee.DailyBrew(
+            now, bean.id, bean.name, java.time.LocalDate.now().toString(), now,
+            listOf(cup.method, cup.brewer).filter { it.isNotBlank() }.joinToString(" "),
+            cup.temp.trim(), cup.grind.trim(), cup.dose.trim(), cup.water.trim(), 0, ""
+        ))
+    }
+    null
+} catch (e: Exception) { e.message ?: "The cup couldn't be saved." }

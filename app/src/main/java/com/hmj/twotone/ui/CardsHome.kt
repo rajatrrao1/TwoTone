@@ -50,6 +50,7 @@ import com.hmj.twotone.weather.Forecast
 import com.hmj.twotone.weather.describe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -117,15 +118,22 @@ fun CardsHome(
     onPinNote: (String?) -> Unit = {},
     onToggleTask: (Note, Int) -> Unit = { _, _ -> },
     /** Hold a card: choose what it shows ("small" or "wide"). */
-    onChoose: (String) -> Unit = {}
+    onChoose: (String) -> Unit = {},
+    /** Hold a button: move, rename or remove it. */
+    onEditButton: (String) -> Unit = {},
+    /** Pull the page down: search. */
+    onSearch: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val tick = LocalResumeTick.current
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(tick, com.hmj.twotone.Visible.on) {
+    // Redraw on the minute only when a clock card shows the minutes; otherwise every five
+    // minutes is plenty for the calendar (fewer E-ink refreshes, less battery).
+    val step = if (small == HomeWidget.CLOCK) 60_000L else 300_000L
+    LaunchedEffect(tick, com.hmj.twotone.Visible.on, step) {
         while (com.hmj.twotone.Visible.on) {
             now = LocalDateTime.now()
-            delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
+            delay(step - System.currentTimeMillis() % step + 50L)
         }
     }
     LaunchedEffect(tick, small, wide) {
@@ -134,7 +142,17 @@ fun CardsHome(
     val data = WidgetData(ctx, tick, now, forecast, hasPlace, notes, small, wide, homeNote, onPinNote, onToggleTask)
 
     PageColumn {
-        Column(Modifier.fillMaxSize().padding(GAP.dp + 2.dp), verticalArrangement = Arrangement.spacedBy(GAP.dp)) {
+        Column(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                var dy = 0f
+                androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                    onDragStart = { dy = 0f },
+                    onDragEnd = { if (dy > size.height * 0.15f) onSearch() },
+                    onVerticalDrag = { _, d -> dy += d }
+                )
+            }.padding(GAP.dp + 2.dp),
+            verticalArrangement = Arrangement.spacedBy(GAP.dp)
+        ) {
             // ── top: small card + today ──
             Row(Modifier.fillMaxWidth().weight(0.38f), horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
                 Card(Modifier.weight(0.3f).fillMaxHeight(), onPress = { onOpen(targetOf(small)) }, onLongPress = { onChoose("small") }) {
@@ -181,7 +199,8 @@ fun CardsHome(
                         shown.chunked(3).forEach { line ->
                             Row(Modifier.fillMaxWidth().height(tileH), horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
                                 line.forEach { r ->
-                                    Card(Modifier.weight(1f).fillMaxHeight(), onPress = r.open) {
+                                    Card(Modifier.weight(1f).fillMaxHeight(), onPress = r.open,
+                                        onLongPress = if (r.key.startsWith("_")) null else ({ onEditButton(r.key) })) {
                                         Box(Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
                                             FitText(caps(r.label), textStyle(22f, bold = true))
                                         }
@@ -227,12 +246,17 @@ private fun TodayCard(events: List<CalEvent>?, now: LocalDateTime) {
     val is24h = DateFormat.is24HourFormat(ctx)
     val nowMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val today = LocalDate.now()
-    val upcoming = events?.filter { it.startDate() == today && (it.allDay || it.end > nowMs) }.orEmpty()
+    val todays = events?.filter { it.startDate() == today && (it.allDay || it.end > nowMs) }.orEmpty()
+    // Nothing left today: show tomorrow instead (evenings).
+    val tomorrowEvents = events?.filter { it.startDate() == today.plusDays(1) }.orEmpty()
+    val showTomorrow = events != null && todays.isEmpty() && tomorrowEvents.isNotEmpty()
+    val upcoming = if (showTomorrow) tomorrowEvents else todays
+    val day = if (showTomorrow) now.plusDays(1) else now
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            BasicText("TODAY", style = textStyle(30f, bold = true), maxLines = 1, softWrap = false)
+            BasicText(if (showTomorrow) "TOMORROW" else "TODAY", style = textStyle(30f, bold = true), maxLines = 1, softWrap = false)
             Spacer(Modifier.width(12.dp))
-            FitText(caps(now.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))),
+            FitText(caps(day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))),
                 textStyle(14f, bold = true, color = p.dark), Modifier.weight(1f).padding(bottom = 4.dp))
         }
         Spacer(Modifier.height(6.dp))
@@ -242,7 +266,7 @@ private fun TodayCard(events: List<CalEvent>?, now: LocalDateTime) {
             when {
                 events == null -> BasicText("Tap to show your calendar here.", style = textStyle(15f))
                 upcoming.isEmpty() -> BasicText("Nothing else on today.", style = textStyle(15f))
-                else -> upcoming.forEach { e -> EventLine(e, nowMs, is24h, 14f, 17f, upper = true, bold = true) }
+                else -> upcoming.forEach { e -> EventLine(e, if (showTomorrow) 0L else nowMs, is24h, 14f, 17f, upper = true, bold = true) }
             }
         }
     }
@@ -258,7 +282,8 @@ private fun MusicCard(onOpen: () -> Unit) {
     val t = Music.current
     var pos by remember { mutableStateOf(0L) }
     LaunchedEffect(t, Music.isPlaying, com.hmj.twotone.Visible.on) {
-        while (true) { pos = Music.positionMs(); if (!Music.isPlaying || !com.hmj.twotone.Visible.on) break; delay(5_000) }
+        // Paused: one update and stop. Playing: the bar moves every 15 seconds.
+        while (true) { pos = Music.positionMs(); if (!Music.isPlaying || !com.hmj.twotone.Visible.on) break; delay(15_000) }
     }
     Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(54.dp).clip(RoundedCornerShape(6.dp)).border(2.dp, p.ink, RoundedCornerShape(6.dp)).press(onPress = onOpen),
@@ -318,7 +343,7 @@ private class WidgetData(
     val homeNote: String?, val onPinNote: (String?) -> Unit, val onToggleTask: (Note, Int) -> Unit
 )
 
-private class CoffeeNow(val bean: String, val roaster: String, val lastCup: Long?, val cupsToday: Int)
+private class CoffeeNow(val bean: String, val roaster: String, val lastCup: Long?, val cupsToday: Int, val kb: com.hmj.twotone.coffee.KohiBean)
 private class ListenNow(val seconds: Int, val topArtist: String?, val topSong: String?)
 
 @Composable
@@ -334,7 +359,16 @@ private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.width(24.dp).height(3.dp).background(p.accent))
                 Spacer(Modifier.height(6.dp))
-                d.forecast?.let { BasicText("${it.nowTemp.roundToInt()}°", style = textStyle(16f)) }
+                val alarm = remember(d.now) {
+                    (d.ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).nextAlarmClock?.triggerTime
+                }
+                if (alarm != null) {
+                    val at = java.time.Instant.ofEpochMilli(alarm).atZone(ZoneId.systemDefault())
+                    val soon = at.toLocalDate() == LocalDate.now() || at.toLocalDate() == LocalDate.now().plusDays(1)
+                    val pattern = (if (soon) "" else "EEE ") + if (is24) "HH:mm" else "h:mm"
+                    BasicText("ALARM", style = textStyle(11f, bold = true, color = p.dark), maxLines = 1)
+                    FitText(caps(at.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))), textStyle(15f, bold = true))
+                } else d.forecast?.let { BasicText("${it.nowTemp.roundToInt()}°", style = textStyle(16f)) }
             }
         }
         HomeWidget.WEATHER -> {
@@ -434,7 +468,10 @@ private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (
             }
         }
         HomeWidget.COFFEE -> {
-            val c by produceState<CoffeeNow?>(null, d.tick) {
+            var saved by remember { mutableIntStateOf(0) }
+            var note by remember { mutableStateOf<String?>(null) }
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            val c by produceState<CoffeeNow?>(null, d.tick, saved) {
                 value = withContext(Dispatchers.IO) {
                     try {
                         val beans = com.hmj.twotone.coffee.KohiLink.read(d.ctx)
@@ -443,7 +480,7 @@ private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (
                         val bean = beans.filterNot { it.finished }.firstOrNull { it.id == last?.beanId }
                             ?: beans.filterNot { it.finished }.maxByOrNull { it.updated }
                         val today = LocalDate.now().toString()
-                        bean?.let { CoffeeNow(it.name, it.roaster, last?.time, brews.count { b -> b.date == today }) }
+                        bean?.let { CoffeeNow(it.name, it.roaster, last?.time, brews.count { b -> b.date == today }, it) }
                     } catch (e: Exception) { null }
                 }
             }
@@ -455,10 +492,23 @@ private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (
                 BasicText(cn.bean, style = textStyle(if (compact) 15f else 20f, bold = true), maxLines = if (compact) 3 else 1, overflow = TextOverflow.Ellipsis)
                 if (cn.roaster.isNotBlank()) BasicText(caps(cn.roaster), style = textStyle(12f, color = p.dark), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f))
-                BasicText(
-                    when (cn.cupsToday) { 0 -> "no cup yet today"; 1 -> "1 cup today"; else -> "${cn.cupsToday} cups today" },
-                    style = textStyle(13f), maxLines = 2
-                )
+                note?.let { BasicText(it, style = textStyle(11f), maxLines = 2) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        when (cn.cupsToday) { 0 -> "no cup yet"; 1 -> "1 cup today"; else -> "${cn.cupsToday} cups today" },
+                        Modifier.weight(1f), style = textStyle(13f), maxLines = 2
+                    )
+                    // One tap logs a cup with these beans' usual recipe
+                    Box(Modifier.clip(RoundedCornerShape(50)).border(2.dp, p.accent, RoundedCornerShape(50))
+                        .press(onLongPress = onHold) {
+                            scope.launch {
+                                note = withContext(Dispatchers.IO) { quickCup(d.ctx, cn.kb) }
+                                saved++
+                            }
+                        }.padding(horizontal = 8.dp, vertical = 3.dp)) {
+                        BasicText("+ CUP", style = textStyle(12f, bold = true, color = p.accent), maxLines = 1, softWrap = false)
+                    }
+                }
             }
         }
         HomeWidget.LISTENING -> {
@@ -537,5 +587,44 @@ fun CardChooserScreen(
     PageColumn {
         PageHeader(if (slot == "small") "small card" else "wide card", onBack)
         PagedList(rows, Modifier.weight(1f), resetKey = current) { it() }
+    }
+}
+
+/** Hold a home button to get here: move it, rename it (apps) or take it off home. */
+@Composable
+fun ButtonEditScreen(
+    label: String,
+    canRename: Boolean,
+    canEarlier: Boolean,
+    canLater: Boolean,
+    onEarlier: () -> Unit,
+    onLater: () -> Unit,
+    onRename: (String?) -> Unit,
+    onRemove: () -> Unit,
+    onBack: () -> Unit
+) {
+    val p = LocalPalette.current
+    var renaming by remember { mutableStateOf(false) }
+    var name by remember(label) { mutableStateOf(label) }
+    PageColumn {
+        PageHeader(label, onBack)
+        if (renaming) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText("name: ", style = textStyle(18f, bold = true), maxLines = 1, softWrap = false)
+                androidx.compose.foundation.text.BasicTextField(
+                    value = name, onValueChange = { name = it.replace("\n", "") }, singleLine = true,
+                    textStyle = textStyle(18f), cursorBrush = androidx.compose.ui.graphics.SolidColor(p.ink), modifier = Modifier.weight(1f)
+                )
+            }
+            SolidRule()
+            ListRow("save", bold = true, trailing = "") { onRename(name.trim().ifEmpty { null }); renaming = false }
+            ListRow("use its own name", trailing = "") { onRename(null); renaming = false }
+            return@PageColumn
+        }
+        if (canEarlier) ListRow("move earlier", trailing = "◂") { onEarlier() }
+        if (canLater) ListRow("move later", trailing = "▸") { onLater() }
+        if (canRename) ListRow("rename", trailing = "▸") { renaming = true }
+        ListRow("take off home", trailing = "") { onRemove() }
+        Hint("Buttons go left to right, top to bottom. Add more in settings › home list.")
     }
 }
