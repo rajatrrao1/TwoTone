@@ -86,10 +86,10 @@ private const val GAP = 8
 
 /** A rounded, outlined card. */
 @Composable
-private fun Card(modifier: Modifier = Modifier, onPress: (() -> Unit)? = null, content: @Composable () -> Unit) {
+private fun Card(modifier: Modifier = Modifier, onPress: (() -> Unit)? = null, onLongPress: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val p = LocalPalette.current
     var m = modifier.clip(CARD).background(p.paper).border(2.dp, p.ink, CARD)
-    if (onPress != null) m = m.press(onPress = onPress)
+    if (onPress != null) m = m.press(onLongPress = onLongPress, onPress = onPress)
     Box(m) { content() }
 }
 
@@ -115,7 +115,9 @@ fun CardsHome(
     onNote: (String) -> Unit,
     homeNote: String? = null,
     onPinNote: (String?) -> Unit = {},
-    onToggleTask: (Note, Int) -> Unit = { _, _ -> }
+    onToggleTask: (Note, Int) -> Unit = { _, _ -> },
+    /** Hold a card: choose what it shows ("small" or "wide"). */
+    onChoose: (String) -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val tick = LocalResumeTick.current
@@ -135,8 +137,8 @@ fun CardsHome(
         Column(Modifier.fillMaxSize().padding(GAP.dp + 2.dp), verticalArrangement = Arrangement.spacedBy(GAP.dp)) {
             // ── top: small card + today ──
             Row(Modifier.fillMaxWidth().weight(0.38f), horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
-                Card(Modifier.weight(0.3f).fillMaxHeight(), onPress = { onOpen(targetOf(small)) }) {
-                    WidgetBody(small, data, compact = true, onNote = onNote)
+                Card(Modifier.weight(0.3f).fillMaxHeight(), onPress = { onOpen(targetOf(small)) }, onLongPress = { onChoose("small") }) {
+                    WidgetBody(small, data, compact = true, onNote = onNote, onHold = { onChoose("small") })
                 }
                 Card(Modifier.weight(0.7f).fillMaxHeight(), onPress = { onOpen(HomeTarget.CALENDAR) }) {
                     TodayCard(events, now)
@@ -157,8 +159,8 @@ fun CardsHome(
                 var page by remember(rows.size, perPage) { mutableIntStateOf(0) }
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(GAP.dp)) {
                     if (wide != HomeWidget.NONE) {
-                        Card(Modifier.fillMaxWidth().weight(1f), onPress = { onOpen(targetOf(wide)) }) {
-                            WidgetBody(wide, data, compact = false, onNote = onNote)
+                        Card(Modifier.fillMaxWidth().weight(1f), onPress = { onOpen(targetOf(wide)) }, onLongPress = { onChoose("wide") }) {
+                            WidgetBody(wide, data, compact = false, onNote = onNote, onHold = { onChoose("wide") })
                         }
                     } else Spacer(Modifier.weight(1f))
                     val shown = rows.drop(page * perPage).take(perPage)
@@ -320,7 +322,7 @@ private class CoffeeNow(val bean: String, val roaster: String, val lastCup: Long
 private class ListenNow(val seconds: Int, val topArtist: String?, val topSong: String?)
 
 @Composable
-private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (String) -> Unit) {
+private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (String) -> Unit, onHold: () -> Unit) {
     val p = LocalPalette.current
     val pad = Modifier.fillMaxSize().padding(horizontal = if (compact) 8.dp else 14.dp, vertical = 10.dp)
     when (w) {
@@ -342,12 +344,12 @@ private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (
                 if (f == null) { BasicText(if (d.hasPlace) "…" else "SET\nWEATHER", style = textStyle(14f, bold = true)); return@Column }
                 if (compact) {
                     // The right-hand part of the street scene: sky, windmill and a gable, moving gently
-                    WeatherScene(f.nowSymbol, f.isDay, 70.dp, fromX = 58, cols = 38)
+                    WeatherScene(f.nowSymbol, f.isDay, 70.dp, animate = false, fromX = 58, cols = 38)
                     Spacer(Modifier.height(6.dp))
                     BasicText("${f.nowTemp.roundToInt()}°", style = textStyle(30f, bold = true, fixed = true))
                     FitText(caps(describe(f.nowSymbol)), textStyle(12f, color = p.dark))
                 } else {
-                    WeatherScene(f.nowSymbol, f.isDay, 0.dp + 64.dp)
+                    WeatherScene(f.nowSymbol, f.isDay, 64.dp, animate = false)
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BasicText("${f.nowTemp.roundToInt()}°", style = textStyle(24f, bold = true, fixed = true), maxLines = 1)
@@ -378,7 +380,7 @@ private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (
                 // One note on home (a to-do or groceries list): tap a line to tick it,
                 // hold the title to go back to the list of notes.
                 Column(pad) {
-                    Row(Modifier.fillMaxWidth().press(onLongPress = { d.onPinNote(null) }, onPress = { onNote(pinned.path) }),
+                    Row(Modifier.fillMaxWidth().press(onLongPress = onHold, onPress = { onNote(pinned.path) }),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { CardLabel(pinned.title) }
                         if (!compact && pinned.tasks.isNotEmpty()) BasicText("${pinned.tasks.count { it }}/${pinned.tasks.size}", style = textStyle(13f, color = p.dark))
@@ -396,7 +398,7 @@ private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (
                             val size = if (compact) 13f else 16f
                             if (m != null) {
                                 val done = m.groupValues[2] != " "
-                                Row(Modifier.fillMaxWidth().press { d.onToggleTask(pinned, i) }.padding(vertical = 3.dp),
+                                Row(Modifier.fillMaxWidth().press(onLongPress = onHold) { d.onToggleTask(pinned, i) }.padding(vertical = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     TickBox(done)
                                     Spacer(Modifier.width(8.dp))
@@ -419,7 +421,7 @@ private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (
                     FitColumn(Modifier.fillMaxWidth().weight(1f)) {
                         list.take(8).forEach { n ->
                             val tasks = n.tasks
-                            Row(Modifier.fillMaxWidth().press(onLongPress = { d.onPinNote(n.path) }, onPress = { onNote(n.path) }).padding(vertical = 4.dp),
+                            Row(Modifier.fillMaxWidth().press(onLongPress = onHold, onPress = { onNote(n.path) }).padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 BasicText(n.title, Modifier.weight(1f), style = textStyle(if (compact) 14f else 17f, bold = true),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -427,7 +429,7 @@ private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (
                             }
                         }
                     }
-                    if (!compact && list.isNotEmpty()) BasicText("hold a note to keep it here", style = textStyle(11f, color = p.dark), maxLines = 1)
+                    if (!compact && list.isNotEmpty()) BasicText("hold to keep one note here", style = textStyle(11f, color = p.dark), maxLines = 1)
                 }
             }
         }
@@ -503,5 +505,37 @@ private fun TickBox(done: Boolean) {
             }
             drawPath(path, p.paper, style = Stroke(w))
         } else drawRect(p.ink, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w))
+    }
+}
+
+/**
+ * Hold a card on the cards home to get here: what the card shows, and for notes, whether it
+ * lists your latest notes or keeps one note (a to-do or groceries list) on home.
+ */
+@Composable
+fun CardChooserScreen(
+    slot: String,
+    current: HomeWidget,
+    notes: List<Note>,
+    homeNote: String?,
+    onWidget: (HomeWidget) -> Unit,
+    onNote: (String?) -> Unit,
+    onBack: () -> Unit
+) {
+    val choices = if (slot == "small") HomeWidget.small else HomeWidget.wide
+    val rows = buildList<@Composable () -> Unit> {
+        add { SectionBar("this card shows") }
+        choices.forEach { w -> add { ListRow(w.label, trailing = if (w == current) "●" else "", onPress = { onWidget(w) }) } }
+        if (current == HomeWidget.NOTES) {
+            add { SectionBar("notes card") }
+            add { ListRow("latest notes", trailing = if (homeNote == null) "●" else "", onPress = { onNote(null) }) }
+            notes.filterNot { it.archived }.forEach { n ->
+                add { ListRow(n.title.lowercase(), trailing = if (n.path == homeNote) "●" else "", onPress = { onNote(n.path) }) }
+            }
+        }
+    }
+    PageColumn {
+        PageHeader(if (slot == "small") "small card" else "wide card", onBack)
+        PagedList(rows, Modifier.weight(1f), resetKey = current) { it() }
     }
 }
