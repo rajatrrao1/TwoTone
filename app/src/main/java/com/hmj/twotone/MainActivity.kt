@@ -372,7 +372,19 @@ class MainActivity : ComponentActivity() {
                         } catch (e: Exception) { }
                     }
                 },
-                onNote = { path -> push(Page.Notes); push(Page.NoteEdit(path)) }
+                onNote = { path -> push(Page.Notes); push(Page.NoteEdit(path)) },
+                homeNote = prefs.homeNote,
+                onPinNote = { prefs.setHomeNote(it) },
+                onToggleTask = { n, line ->
+                    val lines = n.text.lines().toMutableList()
+                    val m = com.hmj.twotone.notes.Note.TASK.find(lines[line])
+                    if (m != null) {
+                        val done = m.groupValues[2] != " "
+                        lines[line] = m.groupValues[1] + (if (done) "[ ] " else "[x] ") + m.groupValues[3]
+                        val text = lines.joinToString("\n")
+                        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { notes.save(n.path, n.title, text) }
+                    }
+                }
             ) else HomeScreen(
                 rows = homeRows(),
                 clockStyle = ClockStyle.of(prefs.clock),

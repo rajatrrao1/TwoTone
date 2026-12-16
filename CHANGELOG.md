@@ -1,7 +1,17 @@
 # Changes
 
-## Unreleased
-- Listening history is shared with Music Wheel: each app counts only what it plays and
+## 1.25
+- Calendar lines no longer overlap with big fonts (both home layouts): the time column grows
+  with the font, and only lines that fit whole are shown.
+- 2-bit and 8-bit are gone: Two Tone is 1-bit only.
+- Weather moves: clouds drift, birds fly on clear days, stars twinkle and creep across clear
+  nights, rain and snow fall, the canal ripples (one frame a second, only while on screen).
+  The cards home weather cards show the scene too. Settings › weather animation turns it off.
+- Cards home: hold a note in the notes card to keep that note on home (to-do, groceries):
+  tap a line to tick it, tap the title to open it, hold the title to go back to the list.
+- Music: fast turning jumps one letter per few steps, at most about two letters a second,
+  and the letter box stays up longer and shows the letters either side.
+- Music: listening history is shared with Music Wheel: each app counts only what it plays and
   reads the other's counts (files/listening-partner/), so both show the same stats with
   nothing counted twice. Needs the matching Music Wheel update.
 
