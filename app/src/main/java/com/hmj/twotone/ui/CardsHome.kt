@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -145,7 +146,7 @@ fun CardsHome(
         Column(
             Modifier.fillMaxSize().pointerInput(Unit) {
                 var dy = 0f
-                androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                detectVerticalDragGestures(
                     onDragStart = { dy = 0f },
                     onDragEnd = { if (dy > size.height * 0.15f) onSearch() },
                     onVerticalDrag = { _, d -> dy += d }
