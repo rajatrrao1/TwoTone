@@ -17,6 +17,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -201,17 +202,7 @@ private fun TodayPanel(events: List<CalEvent>?, is24h: Boolean, now: LocalDateTi
             when {
                 events == null -> BasicText("Tap to show your calendar here.", style = textStyle(15f))
                 upcoming.isEmpty() -> BasicText(if (todays.isEmpty()) "Nothing on today." else "Nothing else today.", style = textStyle(15f))
-                else -> upcoming.take(2).forEach { e ->
-                    val whenText = when {
-                        e.allDay -> "all day"
-                        e.begin <= nowMs -> "now"
-                        else -> e.startTime(is24h)
-                    }
-                    Row(Modifier.fillMaxWidth()) {
-                        BasicText(whenText, Modifier.width(76.dp), style = textStyle(15f), maxLines = 1, softWrap = false)
-                        BasicText(e.title, Modifier.weight(1f), style = textStyle(15f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+                else -> upcoming.take(2).forEach { e -> EventLine(e, nowMs, is24h, 15f, 15f, upper = false) }
             }
         }
     }
@@ -361,5 +352,26 @@ private fun mmss(ms: Long): String { val s = ms / 1000; return "%d:%02d".format(
 private fun PlayerKey(symbol: String, onPress: () -> Unit) {
     Box(Modifier.width(48.dp).fillMaxHeight().press(onPress = onPress), contentAlignment = Alignment.Center) {
         BasicText(symbol, style = textStyle(18f, bold = true, fixed = true))
+    }
+}
+
+
+/**
+ * One calendar line: when, then the title. The "when" column grows with the font instead of
+ * being a fixed width, so "all day" in a big font never runs into the title.
+ */
+@Composable
+fun EventLine(e: CalEvent, nowMs: Long, is24h: Boolean, whenSize: Float, titleSize: Float, upper: Boolean, bold: Boolean = false) {
+    val p = LocalPalette.current
+    val raw = when {
+        e.allDay -> "all day"
+        e.begin <= nowMs -> "now"
+        else -> e.startTime(is24h)
+    }
+    val whenText = if (upper) raw.uppercase() else raw
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(whenText, Modifier.widthIn(min = 76.dp), style = textStyle(whenSize, color = if (upper) p.dark else null), maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(10.dp))
+        BasicText(e.title, Modifier.weight(1f), style = textStyle(titleSize, bold = bold), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -151,7 +151,9 @@ fun MusicScreen(onBack: () -> Unit, onSettings: () -> Unit, onStats: () -> Unit 
     var hintTick by remember { mutableIntStateOf(0) }
     var lastStepAt by remember { mutableLongStateOf(0L) }
     var fastRun by remember { mutableIntStateOf(0) }
-    LaunchedEffect(hintTick) { if (letterHint != null) { delay(700); letterHint = null } }
+    var letterSteps by remember { mutableIntStateOf(0) }
+    var lastLetterAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(hintTick) { if (letterHint != null) { delay(1_400); letterHint = null } }
     val scope = rememberCoroutineScope()
     val deleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         if (r.resultCode == android.app.Activity.RESULT_OK) scope.launch { Music.reloadAfterDelete(ctx) }
@@ -518,7 +520,7 @@ fun MusicScreen(onBack: () -> Unit, onSettings: () -> Unit, onStats: () -> Unit 
                             }
                         }
                     }
-                    letterHint?.let { if (!nowPlaying && openPopupNow == null) LetterBox(it, Modifier.align(Alignment.Center)) }
+                    letterHint?.let { if (!nowPlaying && openPopupNow == null) LetterBox(it, remember(entries) { entries.map { e -> letterOf(e.label) }.distinct() }, Modifier.align(Alignment.Center)) }
                 }
                 SolidRule(thickness = 3.dp)
                 Row(
@@ -547,16 +549,26 @@ fun MusicScreen(onBack: () -> Unit, onSettings: () -> Unit, onStats: () -> Unit 
                                 Music.seekTo(scrubPos)
                             } else if (nowPlaying) adjustVolume(ctx, d)
                             else if (count > 0) {
-                                // Turning fast (several steps in quick succession) skips by letter.
+                                // Turning fast (several steps in quick succession) skips by letter, but
+                                // only one letter per few steps and never faster than you can read it:
+                                // the letter stays up long enough for the screen to show it.
                                 val now = android.os.SystemClock.uptimeMillis()
                                 fastRun = if (now - lastStepAt < 140L) fastRun + 1 else 0
                                 lastStepAt = now
                                 if (fastRun >= 3 && count >= 30) {
-                                    val to = jumpLetter(entries, selected, d)
-                                    selected = to
-                                    letterHint = letterOf(entries[to].label)
-                                    hintTick++
+                                    letterSteps += d
+                                    if (kotlin.math.abs(letterSteps) >= 3 && now - lastLetterAt >= 450L) {
+                                        val to = jumpLetter(entries, selected, if (letterSteps > 0) 1 else -1)
+                                        selected = to
+                                        letterHint = letterOf(entries[to].label)
+                                        hintTick++
+                                        letterSteps = 0
+                                        lastLetterAt = now
+                                    } else if (letterHint == null) {
+                                        letterHint = letterOf(entries[selected].label); hintTick++
+                                    }
                                 } else {
+                                    letterSteps = 0
                                     selected = (selected + d).coerceIn(0, count - 1)
                                 }
                             }
@@ -680,12 +692,16 @@ private fun PopupBox(
     }
 }
 
-/** The big letter shown while a long list is being moved through quickly. */
+/** The big letter shown while a long list is being moved through quickly, with the letters either side. */
 @Composable
-private fun LetterBox(letter: String, modifier: Modifier = Modifier) {
+private fun LetterBox(letter: String, letters: List<String>, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    Box(modifier.size(96.dp).background(p.paper).border(4.dp, p.ink), contentAlignment = Alignment.Center) {
-        BasicText(letter, style = textStyle(48f, bold = true, fixed = true), maxLines = 1, softWrap = false)
+    val i = letters.indexOf(letter)
+    val before = if (i > 0) letters[i - 1] else " "
+    val after = if (i in 0 until letters.lastIndex) letters[i + 1] else " "
+    Column(modifier.background(p.paper).border(4.dp, p.ink).padding(horizontal = 18.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        BasicText(letter, style = textStyle(56f, bold = true, fixed = true), maxLines = 1, softWrap = false)
+        BasicText("$before  ·  $after", style = textStyle(18f, fixed = true), maxLines = 1, softWrap = false)
     }
 }
 

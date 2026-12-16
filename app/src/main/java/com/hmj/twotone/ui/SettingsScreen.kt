@@ -52,9 +52,6 @@ fun SettingsScreen(
             val i = list.indexOfFirst { it.id == prefs.theme }
             prefs.setTheme(list[(i + 1) % list.size].id)
         },
-        Setting("depth", when (prefs.depth) { 2 -> "2-bit · smooth, four tones"; 8 -> "8-bit · smooth, colour"; else -> "1-bit · pixels, two colours" }) {
-            prefs.setDepth(when (prefs.depth) { 1 -> 2; 2 -> 8; else -> 1 })
-        },
         Setting("home layout", if (prefs.homeLayout == "cards") "cards" else "ledger") {
             prefs.setHomeLayout(if (prefs.homeLayout == "cards") "ledger" else "cards")
         },
@@ -70,6 +67,7 @@ fun SettingsScreen(
         ) else emptyArray()),
         Setting("weather on home", onOff(prefs.showWeather)) { prefs.setShowWeather(!prefs.showWeather) },
         Setting("calendar on home", onOff(prefs.showCalendar)) { prefs.setShowCalendar(!prefs.showCalendar) },
+        Setting("weather animation", onOff(prefs.weatherMotion)) { prefs.setWeatherMotion(!prefs.weatherMotion) },
         Setting("weather place", prefs.place?.name?.substringBefore(",") ?: "none", onWeatherPlace),
         Setting("volume keys turn pages", onOff(prefs.volumePaging)) { prefs.setVolumePaging(!prefs.volumePaging) },
         Setting("choose home screen app", "▸", onChooseHomeApp),

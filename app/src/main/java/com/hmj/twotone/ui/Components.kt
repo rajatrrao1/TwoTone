@@ -1,5 +1,7 @@
 package com.hmj.twotone.ui
 
+import androidx.compose.ui.draw.clipToBounds
+
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -473,6 +475,32 @@ fun AskForNotificationsOnce() {
         if (!granted && !sp.getBoolean("askedNotifications", false)) {
             sp.edit().putBoolean("askedNotifications", true).apply()
             launcher.launch(perm)
+        }
+    }
+}
+
+
+/**
+ * A column that shows only the children that fit whole, top to bottom; the rest are left out
+ * rather than squashed, cut in half or drawn over each other (calendar lines with big fonts).
+ */
+@Composable
+fun FitColumn(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp = 0.dp, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier.clipToBounds()) { measurables, c ->
+        val gapPx = gap.roundToPx()
+        val loose = c.copy(minWidth = 0, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
+        val placed = mutableListOf<androidx.compose.ui.layout.Placeable>()
+        var used = 0
+        for (m in measurables) {
+            val pl = m.measure(loose)
+            val need = used + (if (placed.isEmpty()) 0 else gapPx) + pl.height
+            if (need > c.maxHeight && placed.isNotEmpty()) break
+            placed += pl; used = need
+            if (used >= c.maxHeight) break
+        }
+        layout(c.maxWidth, if (c.hasBoundedHeight) c.maxHeight else used) {
+            var y = 0
+            placed.forEachIndexed { i, pl -> if (i > 0) y += gapPx; pl.placeRelative(0, y); y += pl.height }
         }
     }
 }

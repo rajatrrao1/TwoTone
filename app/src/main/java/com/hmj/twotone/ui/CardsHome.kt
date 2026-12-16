@@ -112,7 +112,10 @@ fun CardsHome(
     notes: List<Note>,
     reloadNotes: suspend () -> Unit,
     onOpen: (HomeTarget) -> Unit,
-    onNote: (String) -> Unit
+    onNote: (String) -> Unit,
+    homeNote: String? = null,
+    onPinNote: (String?) -> Unit = {},
+    onToggleTask: (Note, Int) -> Unit = { _, _ -> }
 ) {
     val ctx = LocalContext.current
     val tick = LocalResumeTick.current
@@ -126,7 +129,7 @@ fun CardsHome(
     LaunchedEffect(tick, small, wide) {
         if (small == HomeWidget.NOTES || wide == HomeWidget.NOTES) withContext(Dispatchers.IO) { try { reloadNotes() } catch (e: Exception) { } }
     }
-    val data = WidgetData(ctx, tick, now, forecast, hasPlace, notes, small, wide)
+    val data = WidgetData(ctx, tick, now, forecast, hasPlace, notes, small, wide, homeNote, onPinNote, onToggleTask)
 
     PageColumn {
         Column(Modifier.fillMaxSize().padding(GAP.dp + 2.dp), verticalArrangement = Arrangement.spacedBy(GAP.dp)) {
@@ -227,31 +230,17 @@ private fun TodayCard(events: List<CalEvent>?, now: LocalDateTime) {
         Row(verticalAlignment = Alignment.Bottom) {
             BasicText("TODAY", style = textStyle(30f, bold = true), maxLines = 1, softWrap = false)
             Spacer(Modifier.width(12.dp))
-            BasicText(caps(now.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))),
-                Modifier.padding(bottom = 4.dp), style = textStyle(14f, bold = true, color = p.dark), maxLines = 1, softWrap = false)
+            FitText(caps(now.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))),
+                textStyle(14f, bold = true, color = p.dark), Modifier.weight(1f).padding(bottom = 4.dp))
         }
         Spacer(Modifier.height(6.dp))
         Box(Modifier.width(36.dp).height(3.dp).background(p.accent))
         Spacer(Modifier.height(10.dp))
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-            val lineH = 30.dp
-            val fit = (maxHeight / lineH).toInt().coerceAtLeast(1)
-            Column {
-                when {
-                    events == null -> BasicText("Tap to show your calendar here.", style = textStyle(15f))
-                    upcoming.isEmpty() -> BasicText("Nothing else on today.", style = textStyle(15f))
-                    else -> upcoming.take(fit).forEach { e ->
-                        val whenText = when {
-                            e.allDay -> "ALL DAY"
-                            e.begin <= nowMs -> "NOW"
-                            else -> caps(e.startTime(is24h))
-                        }
-                        Row(Modifier.fillMaxWidth().height(lineH), verticalAlignment = Alignment.CenterVertically) {
-                            BasicText(whenText, Modifier.width(78.dp), style = textStyle(14f, color = p.dark), maxLines = 1, softWrap = false)
-                            BasicText(e.title, Modifier.weight(1f), style = textStyle(17f, bold = true), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
+        FitColumn(Modifier.fillMaxWidth().weight(1f), gap = 4.dp) {
+            when {
+                events == null -> BasicText("Tap to show your calendar here.", style = textStyle(15f))
+                upcoming.isEmpty() -> BasicText("Nothing else on today.", style = textStyle(15f))
+                else -> upcoming.forEach { e -> EventLine(e, nowMs, is24h, 14f, 17f, upper = true, bold = true) }
             }
         }
     }
@@ -323,7 +312,8 @@ private fun MusicKey(g: Glyph, size: Dp, ring: Boolean = false, onPress: () -> U
 
 private class WidgetData(
     val ctx: Context, val tick: Int, val now: LocalDateTime, val forecast: Forecast?, val hasPlace: Boolean,
-    val notes: List<Note>, val small: HomeWidget, val wide: HomeWidget
+    val notes: List<Note>, val small: HomeWidget, val wide: HomeWidget,
+    val homeNote: String?, val onPinNote: (String?) -> Unit, val onToggleTask: (Note, Int) -> Unit
 )
 
 private class CoffeeNow(val bean: String, val roaster: String, val lastCup: Long?, val cupsToday: Int)
@@ -351,19 +341,18 @@ private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (
                 verticalArrangement = Arrangement.Center) {
                 if (f == null) { BasicText(if (d.hasPlace) "…" else "SET\nWEATHER", style = textStyle(14f, bold = true)); return@Column }
                 if (compact) {
-                    PixelGrid(WeatherIcons.forSymbol(f.nowSymbol), cell = 5.dp)
-                    Spacer(Modifier.height(8.dp))
-                    BasicText("${f.nowTemp.roundToInt()}°", style = textStyle(34f, bold = true, fixed = true))
-                    Spacer(Modifier.height(4.dp))
+                    // The right-hand part of the street scene: sky, windmill and a gable, moving gently
+                    WeatherScene(f.nowSymbol, f.isDay, 70.dp, fromX = 58, cols = 38)
+                    Spacer(Modifier.height(6.dp))
+                    BasicText("${f.nowTemp.roundToInt()}°", style = textStyle(30f, bold = true, fixed = true))
                     FitText(caps(describe(f.nowSymbol)), textStyle(12f, color = p.dark))
                 } else {
+                    WeatherScene(f.nowSymbol, f.isDay, 0.dp + 64.dp)
+                    Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        PixelGrid(WeatherIcons.forSymbol(f.nowSymbol), cell = 5.dp)
-                        Spacer(Modifier.width(14.dp))
-                        Column {
-                            BasicText("${f.nowTemp.roundToInt()}°  ${caps(describe(f.nowSymbol))}", style = textStyle(22f, bold = true), maxLines = 1)
-                            BasicText(caps(f.place.substringBefore(",")), style = textStyle(13f, color = p.dark), maxLines = 1)
-                        }
+                        BasicText("${f.nowTemp.roundToInt()}°", style = textStyle(24f, bold = true, fixed = true), maxLines = 1)
+                        Spacer(Modifier.width(10.dp))
+                        FitText(caps(describe(f.nowSymbol) + " · " + f.place.substringBefore(",")), textStyle(14f, color = p.dark), Modifier.weight(1f))
                     }
                 }
             }
@@ -384,19 +373,61 @@ private fun WidgetBody(w: HomeWidget, d: WidgetData, compact: Boolean, onNote: (
             }
         }
         HomeWidget.NOTES -> {
-            val list = d.notes.filterNot { it.archived }.take(if (compact) 4 else 5)
-            Column(pad) {
-                CardLabel("notes")
-                Spacer(Modifier.height(6.dp))
-                if (list.isEmpty()) BasicText("No notes yet.", style = textStyle(14f))
-                list.forEach { n ->
-                    val tasks = n.tasks
-                    Row(Modifier.fillMaxWidth().height(if (compact) 26.dp else 28.dp).press { onNote(n.path) },
+            val pinned = d.homeNote?.let { path -> d.notes.firstOrNull { it.path == path } }
+            if (pinned != null) {
+                // One note on home (a to-do or groceries list): tap a line to tick it,
+                // hold the title to go back to the list of notes.
+                Column(pad) {
+                    Row(Modifier.fillMaxWidth().press(onLongPress = { d.onPinNote(null) }, onPress = { onNote(pinned.path) }),
                         verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(n.title, Modifier.weight(1f), style = textStyle(if (compact) 14f else 17f, bold = true),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (!compact && tasks.isNotEmpty()) BasicText("${tasks.count { it }}/${tasks.size}", style = textStyle(13f, color = p.dark))
+                        Box(Modifier.weight(1f)) { CardLabel(pinned.title) }
+                        if (!compact && pinned.tasks.isNotEmpty()) BasicText("${pinned.tasks.count { it }}/${pinned.tasks.size}", style = textStyle(13f, color = p.dark))
                     }
+                    Spacer(Modifier.height(6.dp))
+                    val lines = pinned.text.lines().withIndex()
+                        .filter { (_, l) -> l.isNotBlank() && !l.trimStart().startsWith("#") && !l.startsWith("![[") }
+                        // in the note's own order, ticked-off items moved to the end
+                        .partition { (_, l) -> Note.TASK.find(l)?.groupValues?.get(2).let { it == null || it == " " } }
+                        .let { (open, done) -> open + done }
+                    FitColumn(Modifier.fillMaxWidth().weight(1f)) {
+                        if (lines.isEmpty()) BasicText("Empty note.", style = textStyle(14f))
+                        lines.forEach { (i, l) ->
+                            val m = Note.TASK.find(l)
+                            val size = if (compact) 13f else 16f
+                            if (m != null) {
+                                val done = m.groupValues[2] != " "
+                                Row(Modifier.fillMaxWidth().press { d.onToggleTask(pinned, i) }.padding(vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    TickBox(done)
+                                    Spacer(Modifier.width(8.dp))
+                                    BasicText(m.groupValues[3], Modifier.weight(1f), style = textStyle(size, color = if (done) p.dark else null),
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            } else {
+                                BasicText(l.trim().removePrefix("- ").removePrefix("* "), Modifier.padding(vertical = 3.dp), style = textStyle(size),
+                                    maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            } else {
+                val list = d.notes.filterNot { it.archived }
+                Column(pad) {
+                    CardLabel("notes")
+                    Spacer(Modifier.height(6.dp))
+                    if (list.isEmpty()) BasicText("No notes yet.", style = textStyle(14f))
+                    FitColumn(Modifier.fillMaxWidth().weight(1f)) {
+                        list.take(8).forEach { n ->
+                            val tasks = n.tasks
+                            Row(Modifier.fillMaxWidth().press(onLongPress = { d.onPinNote(n.path) }, onPress = { onNote(n.path) }).padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                BasicText(n.title, Modifier.weight(1f), style = textStyle(if (compact) 14f else 17f, bold = true),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (!compact && tasks.isNotEmpty()) BasicText("${tasks.count { it }}/${tasks.size}", style = textStyle(13f, color = p.dark))
+                            }
+                        }
+                    }
+                    if (!compact && list.isNotEmpty()) BasicText("hold a note to keep it here", style = textStyle(11f, color = p.dark), maxLines = 1)
                 }
             }
         }
@@ -456,5 +487,21 @@ private fun CardLabel(text: String) {
     val p = LocalPalette.current
     Box(Modifier.border(2.dp, p.ink, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp)) {
         BasicText(caps(text), style = textStyle(11f, bold = true), maxLines = 1, softWrap = false)
+    }
+}
+
+/** A checkbox: an empty square, or a filled one with a tick cut out. */
+@Composable
+private fun TickBox(done: Boolean) {
+    val p = LocalPalette.current
+    Canvas(Modifier.size(14.dp)) {
+        val w = 2.dp.toPx()
+        if (done) {
+            drawRect(p.ink)
+            val path = Path().apply {
+                moveTo(size.width * 0.22f, size.height * 0.52f); lineTo(size.width * 0.42f, size.height * 0.72f); lineTo(size.width * 0.8f, size.height * 0.28f)
+            }
+            drawPath(path, p.paper, style = Stroke(w))
+        } else drawRect(p.ink, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w))
     }
 }

@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -153,7 +155,11 @@ private fun moon(g: Grid, cx: Int, cy: Int) {
     }
 }
 
-private fun buildScene(symbol: String, isDay: Boolean): Grid {
+/**
+ * [f] is the animation frame (one a second): clouds drift, birds fly across fine days, stars
+ * twinkle and creep across clear nights, rain and snow fall. Frame 0 is the still picture.
+ */
+private fun buildScene(symbol: String, isDay: Boolean, f: Int): Grid {
     val g = Grid()
     val night = !isDay || "night" in symbol
     val clear = "clearsky" in symbol || "fair" in symbol
@@ -163,24 +169,45 @@ private fun buildScene(symbol: String, isDay: Boolean): Grid {
     val thunder = "thunder" in symbol
     val fog = "fog" in symbol
     val overcast = "cloudy" == symbol.substringBefore('_') || rain || snow || thunder
+    /** A position that wanders right across the sky and comes back in on the left. */
+    fun drift(x: Int, speed: Int, width: Int): Int {
+        val span = W + width
+        return ((x + f / speed) % span + span) % span - width
+    }
 
     // Sky: sun or moon, stars on clear nights, birds on fine days
     if (!overcast && !fog) {
         if (night) {
             moon(g, 78, 7)
-            listOf(12 to 4, 26 to 9, 41 to 3, 58 to 6, 66 to 12, 90 to 14, 5 to 13).forEach { (x, y) -> g.set(x, y) }
+            val stars = listOf(12 to 4, 26 to 9, 41 to 3, 58 to 6, 66 to 12, 90 to 14, 5 to 13, 33 to 13, 50 to 11, 19 to 2)
+            stars.forEachIndexed { i, (x, y) ->
+                val sx = drift(x, 8, 0)
+                if (sx in 72..84 && y < 13) return@forEachIndexed   // not over the moon
+                if ((i + f) % 5 != 0) g.set(sx, y)                 // each star blinks now and then
+                if ((i + f / 2) % 7 == 0) { g.set(sx - 1, y); g.set(sx + 1, y); g.set(sx, y - 1); g.set(sx, y + 1) }
+            }
         } else {
             sun(g, 78, 8)
-            if (clear) listOf(30 to 7, 36 to 5).forEach { (x, y) -> g.set(x, y); g.set(x - 1, y - 1); g.set(x + 1, y - 1) }
+            // A ray that turns, so the sun looks alive
+            if (f % 2 == 1) listOf(-5 to -2, 5 to 2, -2 to 5, 2 to -5).forEach { (dx, dy) -> g.set(78 + dx, 8 + dy) }
+            if (clear) {
+                // Two birds crossing, wings up then flat
+                listOf(30 to 7, 38 to 5).forEachIndexed { i, (x0, y0) ->
+                    val x = drift(x0, 1, 4)
+                    val y = y0 + if ((f / 3 + i) % 4 == 0) 1 else 0
+                    g.set(x, y)
+                    if ((f + i) % 2 == 0) { g.set(x - 1, y - 1); g.set(x + 1, y - 1) } else { g.set(x - 1, y); g.set(x + 1, y) }
+                }
+            }
         }
     }
-    // Clouds
-    if (partly && !overcast) { g.erase(CLOUD, 66, 12); g.stamp(CLOUD, 66, 12, solid = true) }
+    // Clouds, drifting slowly
+    if (partly && !overcast) { val x = drift(66, 2, 14); g.erase(CLOUD, x, 12); g.stamp(CLOUD, x, 12, solid = true) }
     if (overcast || fog) {
-        g.stamp(CLOUD, 6, 7, solid = true)
-        g.stamp(CLOUD_SMALL, 30, 5, solid = true)
-        g.stamp(CLOUD, 48, 9, solid = true)
-        g.stamp(CLOUD_SMALL, 74, 6, solid = true)
+        g.stamp(CLOUD, drift(6, 3, 14), 7, solid = true)
+        g.stamp(CLOUD_SMALL, drift(30, 2, 9), 5, solid = true)
+        g.stamp(CLOUD, drift(48, 3, 14), 9, solid = true)
+        g.stamp(CLOUD_SMALL, drift(74, 2, 9), 6, solid = true)
     }
 
     // The street: houses, a tree and a windmill on the far side of the canal
@@ -193,44 +220,57 @@ private fun buildScene(symbol: String, isDay: Boolean): Grid {
     g.stamp(BELL_GABLE, 76, GROUND)
     g.stamp(TREE, 88, GROUND)
     for (x in 0 until W) g.set(x, GROUND)
-    // Canal: ripples
-    for (y in GROUND + 2 until H step 2) for (x in 0 until W) if ((x + y) % 6 < 2) g.set(x, y)
+    // Canal: ripples that move along
+    for (y in GROUND + 2 until H step 2) for (x in 0 until W) if ((x + y + f) % 6 < 2) g.set(x, y)
 
     // Where the rooftops are, so rain and snow fall in front of the sky, not inside houses
     val roof = IntArray(W) { x -> (13 until GROUND).firstOrNull { y -> g.get(x, y) } ?: GROUND }
     fun inSky(x: Int, y: Int) = x in 0 until W && y < roof[x] - 1 && !g.get(x, y)
 
-    // Weather in front of the street
-    if (rain) for (y in 11 until GROUND step 3) for (x in 0 until W step 5) {
-        val xx = x + (y / 3) % 5
+    // Weather in front of the street, falling
+    if (rain) for (y0 in 11 until GROUND step 3) for (x in 0 until W step 5) {
+        val y = 11 + (y0 - 11 + f) % (GROUND - 11)
+        val xx = x + (y0 / 3) % 5
         if (inSky(xx, y) && inSky(xx - 1, y + 1)) { g.set(xx, y); g.set(xx - 1, y + 1) }
     }
-    if (snow && !rain) for (y in 11 until GROUND step 4) for (x in 0 until W step 6) {
-        val xx = x + (y * 3) % 6
+    if (snow && !rain) for (y0 in 11 until GROUND step 4) for (x in 0 until W step 6) {
+        val y = 11 + (y0 - 11 + f / 2) % (GROUND - 11)
+        val xx = x + (y0 * 3) % 6 + if ((y + x) % 4 < 2) 0 else 1
         if (inSky(xx, y)) g.set(xx, y)
     }
-    if (thunder) {
+    if (thunder && f % 6 < 2) {
         val bolt = listOf(54 to 10, 53 to 11, 52 to 12, 53 to 12, 54 to 12, 53 to 13, 52 to 14, 51 to 15)
         bolt.forEach { (x, y) -> g.set(x, y) }
     }
     if (fog) for (y in 14 until GROUND step 3) for (x in 0 until W) {
-        if ((x / 4 + y) % 2 == 0) { if (g.get(x, y)) g.clear(x, y) else g.set(x, y) }
+        if (((x + f / 2) / 4 + y) % 2 == 0) { if (g.get(x, y)) g.clear(x, y) else g.set(x, y) }
     }
     return g
 }
 
+/**
+ * The scene, moving gently when [animate] is on (one frame a second, only while Two Tone is
+ * on screen). [fromX]/[cols] show part of it, for a small card.
+ */
 @Composable
-fun WeatherScene(symbol: String, isDay: Boolean, height: Dp) {
+fun WeatherScene(symbol: String, isDay: Boolean, height: Dp, animate: Boolean = WeatherMotion.on, fromX: Int = 0, cols: Int = W) {
     val ink = LocalPalette.current.ink
-    val grid = remember(symbol, isDay) { buildScene(symbol, isDay) }
+    var frame by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(animate, com.hmj.twotone.Visible.on) {
+        while (animate && com.hmj.twotone.Visible.on) { kotlinx.coroutines.delay(1_000); frame++ }
+    }
+    val grid = remember(symbol, isDay, frame) { buildScene(symbol, isDay, frame) }
     Canvas(Modifier.fillMaxWidth().height(height)) {
         // Whole pixels only, centred, so every square is the same size on E-ink.
-        val cell = kotlin.math.floor(minOf(size.width / W, size.height / H))
+        val cell = kotlin.math.floor(minOf(size.width / cols, size.height / H))
         if (cell < 1f) return@Canvas
-        val left = (size.width - cell * W) / 2f
+        val left = (size.width - cell * cols) / 2f
         val top = (size.height - cell * H) / 2f
-        for (y in 0 until H) for (x in 0 until W) {
-            if (grid.cells[y * W + x]) drawRect(ink, Offset(left + x * cell, top + y * cell), Size(cell, cell))
+        for (y in 0 until H) for (x in 0 until cols) {
+            if (grid.cells[y * W + x + fromX]) drawRect(ink, Offset(left + x * cell, top + y * cell), Size(cell, cell))
         }
     }
 }
+
+/** Whether weather pictures move (settings › weather animation). */
+object WeatherMotion { var on by androidx.compose.runtime.mutableStateOf(true) }

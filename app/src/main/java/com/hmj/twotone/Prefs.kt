@@ -36,6 +36,13 @@ class Prefs(context: Context) {
     val homeWide: String get() = _homeWide.value
     fun setHomeLayout(v: String) { _homeLayout.value = v; sp.edit().putString("homeLayout", v).apply() }
     fun setHomeSmall(v: String) { _homeSmall.value = v; sp.edit().putString("homeSmall", v).apply() }
+    private val _homeNote = mutableStateOf(sp.getString("homeNote", null))
+    /** The note kept on the home notes card, or null for the list of notes. */
+    val homeNote: String? get() = _homeNote.value
+    fun setHomeNote(v: String?) { _homeNote.value = v; sp.edit().putString("homeNote", v).apply() }
+    private val _weatherMotion = mutableStateOf(sp.getBoolean("weatherMotion", true).also { com.hmj.twotone.ui.WeatherMotion.on = it })
+    val weatherMotion: Boolean get() = _weatherMotion.value
+    fun setWeatherMotion(v: Boolean) { _weatherMotion.value = v; com.hmj.twotone.ui.WeatherMotion.on = v; sp.edit().putBoolean("weatherMotion", v).apply() }
     fun setHomeWide(v: String) { _homeWide.value = v; sp.edit().putString("homeWide", v).apply() }
     private val _volumePaging = mutableStateOf(sp.getBoolean(KEY_VOLUME_PAGING, true))
     private val _sectionApps = mutableStateOf(
@@ -163,7 +170,8 @@ class Prefs(context: Context) {
     val theme: String get() = _theme.value
     fun setTheme(v: String) { _theme.value = v; sp.edit().putString(KEY_THEME, v).apply() }
     /** 1, 2 or 8 bit, like 1bit: two colours, four tones, or four tones plus a colour. */
-    val depth: Int get() = _depth.value
+    /** 2-bit and 8-bit were taken out: Two Tone is always 1-bit now. */
+    val depth: Int get() = 1
     fun setDepth(v: Int) { _depth.value = v; sp.edit().putInt(KEY_DEPTH, v).apply() }
 
     /** 0 = black on white, 1 = white on black, 2 = follows the phone's dark mode. */
