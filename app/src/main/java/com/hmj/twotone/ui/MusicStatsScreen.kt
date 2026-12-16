@@ -32,19 +32,26 @@ private class Period(val month: YearMonth?, val year: Int?)
 /**
  * Your listening, like Spotify's yearly summary but for any month: how long, top artists,
  * songs and albums, when in the day, the busiest day and artists new to you. All counted on
- * this phone from what Two Tone plays.
+ * this phone from what Music Wheel and Two Tone play: with both installed they share one
+ * history (see [Listening.sync]).
  */
 @Composable
 fun MusicStatsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val periods = remember {
-        val months = Listening.months(ctx)
-        months.map { Period(it, null) } + months.map { it.year }.distinct().map { Period(null, it) } +
-            (if (months.isNotEmpty()) listOf(Period(null, null)) else emptyList())
+    // Ask the other app for its listening first (if it is installed), then list the months.
+    val loaded by produceState<List<Period>?>(null) {
+        value = withContext(Dispatchers.IO) {
+            Listening.sync(ctx)
+            val months = Listening.months(ctx)
+            months.map { Period(it, null) } + months.map { it.year }.distinct().map { Period(null, it) } +
+                (if (months.isNotEmpty()) listOf(Period(null, null)) else emptyList())
+        }
     }
     var at by remember { mutableIntStateOf(0) }
     PageColumn {
         PageHeader("listening", onBack)
+        val periods = loaded
+        if (periods == null) { Hint("Counting."); return@PageColumn }
         if (periods.isEmpty()) {
             Hint("Nothing yet. Two Tone counts what you play from now on: a song counts once you've listened to 30 seconds of it. Come back after some music.")
             return@PageColumn
@@ -97,7 +104,7 @@ fun MusicStatsScreen(onBack: () -> Unit) {
             }
         }
         PagedList(rows, Modifier.weight(1f), resetKey = at, rowSize = 24f) { it() }
-        FooterLine("counted on this phone · a play is 30 seconds or more")
+        FooterLine(if (Listening.partnerPresent(ctx)) "shared with ${Listening.partnerName(ctx)} · a play is 30 seconds or more" else "counted on this phone · a play is 30 seconds or more")
     }
 }
 

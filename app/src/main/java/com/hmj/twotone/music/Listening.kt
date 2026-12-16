@@ -16,6 +16,12 @@ import java.time.YearMonth
  * One small file a month: files/listening/2026-12.json
  * { "tracks": { "<id>": { "t": title, "a": artist, "al": album, "s": seconds, "p": plays } },
  *   "days": { "11": seconds }, "hours": [24 × seconds] }
+ *
+ * Shared with the other app. Music Wheel and the Two Tone launcher each count only what
+ * they play themselves (files/listening/), and keep a copy of what the other counted
+ * (files/listening-partner/, replaced each time they sync, see [sync]). Everything shown
+ * adds the two together, so both apps show the same history, nothing is counted twice,
+ * and with only one app installed it is simply that app's own file.
  */
 object Listening {
     private const val TICK_MS = 5_000L
@@ -72,7 +78,7 @@ object Listening {
     private fun add(t: Track, seconds: Int, countPlay: Boolean) {
         val nowDt = LocalDateTime.now()
         val m = YearMonth.from(nowDt)
-        if (m != month) { if (dirty) save(); month = m; data = read(appCtx, m) }
+        if (m != month) { if (dirty) save(); month = m; data = readOwn(appCtx, m) }
         val d = data ?: return
         val tracks = d.optJSONObject("tracks") ?: JSONObject().also { d.put("tracks", it) }
         val e = tracks.optJSONObject(t.id.toString())
@@ -101,16 +107,95 @@ object Listening {
         } catch (e: Exception) { }
     }
 
-    private fun read(ctx: Context, m: YearMonth): JSONObject =
+    private fun readOwn(ctx: Context, m: YearMonth): JSONObject =
         try { JSONObject(file(ctx, m).readText()) } catch (e: Exception) { JSONObject() }
+
+    private fun partnerDir(ctx: Context) = File(ctx.filesDir, "listening-partner").apply { mkdirs() }
+    private fun partnerFile(ctx: Context, m: YearMonth) = File(partnerDir(ctx), "$m.json")
+    private fun readPartner(ctx: Context, m: YearMonth): JSONObject =
+        try { JSONObject(partnerFile(ctx, m).readText()) } catch (e: Exception) { JSONObject() }
+
+    /** One month as the sum of what this app counted and what the other app counted. */
+    private fun read(ctx: Context, m: YearMonth): JSONObject = merged(readOwn(ctx, m), readPartner(ctx, m))
+
+    private fun merged(a: JSONObject, b: JSONObject): JSONObject {
+        val out = JSONObject(a.toString())
+        val ot = out.optJSONObject("tracks") ?: JSONObject().also { out.put("tracks", it) }
+        b.optJSONObject("tracks")?.let { bt ->
+            bt.keys().forEach { k ->
+                val e = bt.getJSONObject(k)
+                val have = ot.optJSONObject(k)
+                if (have == null) ot.put(k, JSONObject(e.toString()))
+                else { have.put("s", have.optInt("s") + e.optInt("s")); have.put("p", have.optInt("p") + e.optInt("p")) }
+            }
+        }
+        val od = out.optJSONObject("days") ?: JSONObject().also { out.put("days", it) }
+        b.optJSONObject("days")?.let { bd -> bd.keys().forEach { k -> od.put(k, od.optInt(k) + bd.optInt(k)) } }
+        val bh = b.optJSONArray("hours")
+        if (bh != null) {
+            val oh = out.optJSONArray("hours") ?: JSONArray().also { arr -> repeat(24) { arr.put(0) }; out.put("hours", arr) }
+            for (i in 0 until minOf(24, bh.length())) oh.put(i, oh.optInt(i) + bh.optInt(i))
+        }
+        return out
+    }
+
+    // ---- sharing with the other app ------------------------------------------------
+
+    private fun meta(ctx: Context) = ctx.getSharedPreferences("twotone_listening_sync", Context.MODE_PRIVATE)
+    private var lastSync = 0L
+
+    /** What this app counted itself, every month, as one JSON object, for the other app. */
+    fun exportOwn(ctx: Context): String {
+        if (dirty) save()
+        val months = JSONObject()
+        dir(ctx).listFiles().orEmpty().filter { it.name.endsWith(".json") }.forEach { f ->
+            try { months.put(f.name.removeSuffix(".json"), JSONObject(f.readText())) } catch (e: Exception) { }
+        }
+        return JSONObject().put("months", months).toString()
+    }
+
+    /** The other app's own counts have arrived: keep them as they are (replacing the last copy). */
+    @Synchronized
+    fun receivePartner(ctx: Context, json: String) {
+        val months = try { JSONObject(json).optJSONObject("months") } catch (e: Exception) { null } ?: return
+        months.keys().forEach { name ->
+            val m = runCatching { YearMonth.parse(name) }.getOrNull() ?: return@forEach
+            val o = months.optJSONObject(name) ?: return@forEach
+            try {
+                val f = partnerFile(ctx, m)
+                val tmp = File(f.parentFile, f.name + ".tmp")
+                tmp.writeText(o.toString())
+                tmp.renameTo(f)
+            } catch (e: Exception) { }
+        }
+    }
+
+    /**
+     * Fetches the other app's listening, if it is installed. Call off the main thread.
+     * [force] skips the short wait between two fetches.
+     */
+    fun sync(ctx: Context, force: Boolean = true) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastSync < 30_000L) return
+        lastSync = now
+        val json = PlaylistSync.fetchListening(ctx)
+        meta(ctx).edit().putBoolean("partner", json != null).apply()
+        if (json != null) receivePartner(ctx, json)
+    }
+
+    /** Whether the other app was there at the last sync. Cheap: no call to the other app. */
+    fun partnerPresent(ctx: Context): Boolean = meta(ctx).getBoolean("partner", false)
+
+    fun partnerName(ctx: Context) = PlaylistSync.partnerName(ctx)
 
     // ---- reading it back -----------------------------------------------------------
 
     /** Months with any listening, newest first. */
     fun months(ctx: Context): List<YearMonth> {
         if (dirty) save()
-        return dir(ctx).listFiles().orEmpty()
+        return (dir(ctx).listFiles().orEmpty() + partnerDir(ctx).listFiles().orEmpty())
             .mapNotNull { f -> f.name.removeSuffix(".json").takeIf { f.name.endsWith(".json") }?.let { runCatching { YearMonth.parse(it) }.getOrNull() } }
+            .distinct()
             .sortedDescending()
     }
 

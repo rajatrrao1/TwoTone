@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+- Listening history is shared with Music Wheel: each app counts only what it plays and
+  reads the other's counts (files/listening-partner/), so both show the same stats with
+  nothing counted twice. Needs the matching Music Wheel update.
+
 ## 1.24
 - Two home layouts (settings › home layout): "ledger", the list like 1bit, and "cards":
   rounded cards with a small card you choose (clock, weather, notes, coffee, listening or

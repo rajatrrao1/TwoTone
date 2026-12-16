@@ -773,7 +773,10 @@ class MainActivity : ComponentActivity() {
         resumeTick.intValue++
         // Take the other app's playlists if they're newer (Music Wheel ↔ Two Tone).
         val appCtx = applicationContext
-        Thread { com.hmj.twotone.music.Playlists.sync(appCtx) }.start()
+        Thread {
+            com.hmj.twotone.music.Playlists.sync(appCtx)
+            com.hmj.twotone.music.Listening.sync(appCtx, force = false)
+        }.start()
         if (leftForAnotherApp && prefs.refreshMode >= 1) refreshPhase.intValue = 1
         applyStatusBar()
         updateStatus()

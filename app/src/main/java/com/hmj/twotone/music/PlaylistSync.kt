@@ -8,7 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 
 /**
- * Hands playlists between Music Wheel (com.hmj.musicwheel) and the Two Tone launcher
+ * Hands playlists (and what each app has counted of your listening) between Music Wheel (com.hmj.musicwheel) and the Two Tone launcher
  * (com.hmj.twotone). Each app has a [PlaylistProvider]; only apps signed with the same
  * key may use it (the SHARE_MUSIC permission is "signature" level), so nothing else on
  * the phone can read or change your playlists.
@@ -32,6 +32,11 @@ object PlaylistSync {
         } catch (e: Exception) { }
     }
 
+    /** The other app's own listening counts (see [Listening]), or null if it isn't installed or is too old. */
+    fun fetchListening(ctx: Context): String? = try {
+        ctx.contentResolver.call(Uri.parse("content://" + authority(partner(ctx))), "listening", null, null)?.getString("json")
+    } catch (e: Exception) { null }
+
     /** Whether the other app is installed and shares playlists. */
     fun partnerPresent(ctx: Context): Boolean = fetch(ctx) != null
 
@@ -47,6 +52,7 @@ class PlaylistProvider : ContentProvider() {
         Playlists.load(ctx)
         return when (method) {
             "get" -> Bundle().apply { putString("json", Playlists.toJson()) }
+            "listening" -> Bundle().apply { putString("json", Listening.exportOwn(ctx)) }
             "put" -> {
                 val json = extras?.getString("json") ?: return null
                 val changed = Playlists.receive(ctx, json, merge = false)
