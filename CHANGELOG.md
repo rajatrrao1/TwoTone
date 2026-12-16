@@ -1,5 +1,10 @@
 # Changes
 
+## 1.26
+- Cards home: weather cards show the picture still; it only moves in the weather app.
+- Hold the small or wide card to choose what it shows. For notes, the same page picks
+  "latest notes" or one note to keep on home. Tap still opens / ticks as before.
+
 ## 1.25
 - Calendar lines no longer overlap with big fonts (both home layouts): the time column grows
   with the font, and only lines that fit whole are shown.

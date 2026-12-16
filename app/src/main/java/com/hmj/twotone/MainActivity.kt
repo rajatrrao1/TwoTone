@@ -119,6 +119,7 @@ sealed interface Page {
     data object Clock : Page
     data object MusicSettings : Page
     data object MusicStats : Page
+    data class CardChooser(val slot: String) : Page
     data object MusicFolder : Page
     data object Books : Page
     data object News : Page
@@ -375,6 +376,7 @@ class MainActivity : ComponentActivity() {
                 onNote = { path -> push(Page.Notes); push(Page.NoteEdit(path)) },
                 homeNote = prefs.homeNote,
                 onPinNote = { prefs.setHomeNote(it) },
+                onChoose = { push(Page.CardChooser(it)) },
                 onToggleTask = { n, line ->
                     val lines = n.text.lines().toMutableList()
                     val m = com.hmj.twotone.notes.Note.TASK.find(lines[line])
@@ -400,6 +402,21 @@ class MainActivity : ComponentActivity() {
                 onMusic = { openSection(Section.MUSIC) },
                 onSearch = { push(Page.Search) }
             )
+
+            is Page.CardChooser -> {
+                val small = page.slot == "small"
+                val cur = if (small) com.hmj.twotone.ui.HomeWidget.of(prefs.homeSmall, com.hmj.twotone.ui.HomeWidget.CLOCK)
+                    else com.hmj.twotone.ui.HomeWidget.of(prefs.homeWide, com.hmj.twotone.ui.HomeWidget.NOTES)
+                com.hmj.twotone.ui.CardChooserScreen(
+                    slot = page.slot, current = cur, notes = notes.notes, homeNote = prefs.homeNote,
+                    onWidget = { w ->
+                        if (small) prefs.setHomeSmall(w.id) else prefs.setHomeWide(w.id)
+                        if (w != com.hmj.twotone.ui.HomeWidget.NOTES) pop()
+                    },
+                    onNote = { prefs.setHomeNote(it); pop() },
+                    onBack = ::pop
+                )
+            }
 
             Page.Search -> com.hmj.twotone.ui.SearchScreen(search = ::searchEverything, onBack = ::pop)
 
