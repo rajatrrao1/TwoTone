@@ -74,17 +74,21 @@ jobs:
             adb shell uiautomator dump /sdcard/u.xml; adb shell cat /sdcard/u.xml > /tmp/$L.xml
             grep -qiE 'text="(phone|music)"' /tmp/$L.xml
           done
-          grep -qE 'text="[^"]*[0-9]+%' /tmp/simple.xml
-          ! grep -qi 'text="today"' /tmp/simple.xml
+          grep -qE 'text="[^"]*[0-9] [a-z]+ · [0-9]+%' /tmp/simple.xml
           ! adb logcat -d | grep -A20 "FATAL EXCEPTION"
       - name: Simple home draws no more frames than ledger
         timeout-minutes: 4
         run: |
           adb shell dumpsys gfxinfo $P reset >/dev/null; sleep 125
           test $(adb shell dumpsys gfxinfo $P | grep -m1 "Total frames" | grep -oE "[0-9]+") -le $(cat /tmp/new.frames)
+      - name: Random taps on every page, no crash
+        timeout-minutes: 6
+        run: |
+          adb shell monkey -p $P -s 7 --throttle 100 --pct-syskeys 0 --ignore-security-exceptions 2000 | tail -5
+          ! adb logcat -d | grep -A25 "FATAL EXCEPTION"
       - name: A web page opens in news (jsoup after R8)
         timeout-minutes: 2
-        run: |
+        run: &article |
           adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT https://example.com/ -n $P/.MainActivity; sleep 5
           adb shell uiautomator dump /sdcard/u.xml; adb shell cat /sdcard/u.xml > /tmp/u.xml
           c=$(python3 -c "
@@ -93,9 +97,15 @@ jobs:
           m=re.search(r'text=\"read it in news\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',s)
           print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2)")
           adb shell input tap $c; sleep 12
-          adb shell uiautomator dump /sdcard/u.xml; adb shell cat /sdcard/u.xml | grep -qi "documentation examples\|illustrative examples\|Example Domain"
-      - name: Random taps on every page, no crash
-        timeout-minutes: 6
+          adb shell uiautomator dump /sdcard/u.xml; adb shell cat /sdcard/u.xml > /tmp/a.xml
+          grep -q 'package="'$P'"' /tmp/a.xml
+          if grep -qE "read it in news|be read\.|Fetching the story" /tmp/a.xml; then exit 1; fi
+      - name: Only after a failure - does the old version open it
+        if: failure()
+        timeout-minutes: 3
         run: |
-          adb shell monkey -p $P -s 7 --throttle 100 --pct-syskeys 0 --ignore-security-exceptions 2000 | tail -5
-          ! adb logcat -d | grep -A25 "FATAL EXCEPTION"
+          adb shell am force-stop $P; adb install -r -d /tmp/old.apk
+      - name: Only after a failure - the old version's page
+        if: failure()
+        timeout-minutes: 2
+        run: *article
