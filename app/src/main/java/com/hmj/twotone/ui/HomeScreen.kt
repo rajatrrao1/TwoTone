@@ -53,7 +53,7 @@ private const val DAY_START_HOUR = 7
 private const val DAY_END_HOUR = 23
 
 /** Home list rows are bigger than lists elsewhere. */
-private const val HOME_ROW_SIZE = 28f
+internal const val HOME_ROW_SIZE = 28f
 
 @Composable
 fun HomeScreen(
@@ -71,18 +71,7 @@ fun HomeScreen(
     onMusic: () -> Unit,
     onSearch: () -> Unit = {}
 ) {
-    val context = LocalContext.current
-
-    val now = com.hmj.twotone.Minute.now
-
-    val is24h = DateFormat.is24HourFormat(context)
-    val time = now.format(DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h:mm"))
-    val date = now.format(DateTimeFormatter.ofPattern("EEE d MMMM", Locale.getDefault())).lowercase()
-    val battery = remember(now) {
-        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-    }
-
+    // The parts that change with the minute read the clock themselves, so the list is left alone.
     PageColumn {
         // ── Band 1: time, date, weather ───────────────────────────────────
         Row(
@@ -90,15 +79,13 @@ fun HomeScreen(
             verticalAlignment = Alignment.Top
         ) {
             Column(Modifier.weight(1f).press(onLongPress = onClockLongPress, onPress = onClockTap)) {
-                ClockFace(clockStyle, time)
-                Spacer(Modifier.height(4.dp))
-                BasicText(date, style = textStyle(18f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                TimeAndDate(clockStyle)
             }
             if (showWeather) WeatherBadge(forecast, hasPlace, onWeather)
         }
 
         // ── Band 2: today ─────────────────────────────────────────────────
-        if (showCalendar) TodayPanel(events, is24h, now, onCalendar)
+        if (showCalendar) TodayPanel(events, onCalendar)
 
         // ── Band 3: your list (bigger type, a page at a time, dots on the right)
         SolidRule(thickness = 3.dp)
@@ -111,13 +98,28 @@ fun HomeScreen(
         // Shown while playing and for ten minutes after a pause; swipe it away to clear it sooner.
         if (Music.showOnHome) MiniPlayer(onMusic)
         else com.hmj.twotone.media.OtherPlayers.now?.takeIf { com.hmj.twotone.media.OtherPlayers.showOnHome(it) }?.let { OtherMiniPlayer(it) }
-        StatusLine(battery, if (showWeather) null else forecast)
+        StatusLine(if (showWeather) null else forecast)
     }
+}
+
+@Composable
+private fun TimeAndDate(clockStyle: ClockStyle) {
+    val now = com.hmj.twotone.Minute.now
+    val is24h = DateFormat.is24HourFormat(LocalContext.current)
+    ClockFace(clockStyle, now.format(DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h:mm")))
+    Spacer(Modifier.height(4.dp))
+    BasicText(now.format(DateTimeFormatter.ofPattern("EEE d MMMM", Locale.getDefault())).lowercase(),
+        style = textStyle(18f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
 }
 
 /** Battery on the left, the weather in words on the right. */
 @Composable
-private fun StatusLine(battery: Int, forecast: Forecast?) {
+private fun StatusLine(forecast: Forecast?) {
+    val context = LocalContext.current
+    val battery = remember(com.hmj.twotone.Minute.now) {
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    }
     Column {
         SolidRule(thickness = 3.dp)
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -170,7 +172,9 @@ private fun WeatherBadge(forecast: Forecast?, hasPlace: Boolean, onPress: () -> 
  * (dithered = gone, solid = events, notch = now), then what is still to come.
  */
 @Composable
-private fun TodayPanel(events: List<CalEvent>?, is24h: Boolean, now: LocalDateTime, onPress: () -> Unit) {
+private fun TodayPanel(events: List<CalEvent>?, onPress: () -> Unit) {
+    val is24h = DateFormat.is24HourFormat(LocalContext.current)
+    val now = com.hmj.twotone.Minute.now
     val nowMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val today = LocalDate.now()
     val todays = events?.filter { it.startDate() == today }.orEmpty()

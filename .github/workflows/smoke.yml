@@ -61,6 +61,27 @@ jobs:
       - name: New version draws at most half the frames
         continue-on-error: true
         run: test $(( $(cat /tmp/new.frames) * 2 )) -le $(cat /tmp/old.frames)
+      - name: Cards and simple home open and show the list
+        timeout-minutes: 5
+        run: |
+          adb root; sleep 5; adb wait-for-device
+          F=/data/data/$P/shared_prefs/twotone.xml
+          for L in cards simple; do
+            adb shell am force-stop $P
+            adb shell "grep -v homeLayout $F | sed 's#</map>#<string name=\"homeLayout\">$L</string></map>#' > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > $F"
+            adb shell am start -W -n $P/.MainActivity; sleep 8
+            adb shell pidof $P; adb shell grep homeLayout $F | grep $L
+            adb shell uiautomator dump /sdcard/u.xml; adb shell cat /sdcard/u.xml > /tmp/$L.xml
+            grep -qiE 'text="(phone|music)"' /tmp/$L.xml
+          done
+          grep -qE 'text="[^"]*[0-9]+%' /tmp/simple.xml
+          ! grep -qi 'text="today"' /tmp/simple.xml
+          ! adb logcat -d | grep -A20 "FATAL EXCEPTION"
+      - name: Simple home draws no more frames than ledger
+        timeout-minutes: 4
+        run: |
+          adb shell dumpsys gfxinfo $P reset >/dev/null; sleep 125
+          test $(adb shell dumpsys gfxinfo $P | grep -m1 "Total frames" | grep -oE "[0-9]+") -le $(cat /tmp/new.frames)
       - name: A web page opens in news (jsoup after R8)
         timeout-minutes: 2
         run: |

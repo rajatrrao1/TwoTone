@@ -18,6 +18,12 @@ Lighter on the battery, for KompaktOS 1.4 (nothing here needs 1.4).
 - Timer, stopwatch and voice note pages stop counting on screen when the screen is off (the
   timer still rings, recordings go on).
 - A smaller app that starts faster (unused library code is left out).
+- Each minute only the clock, calendar and status line are worked out again, not the whole home page.
+- Clean refresh is one frame of ink instead of one of ink and one of paper: quicker, and one
+  full-screen update fewer.
+- New home layout "simple" (settings › home layout), after the plain look of inkOS: the time, one
+  line with the date, battery, temperature and new notifications, your next event, and your
+  list. No lines, boxes or moving bars, so only the clock ever changes by itself.
 
 ## 1.27
 - Cards home: hold a button to move it, rename it (apps) or take it off home.

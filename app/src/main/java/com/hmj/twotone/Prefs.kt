@@ -30,7 +30,7 @@ class Prefs(context: Context) {
     private val _homeLayout = mutableStateOf(sp.getString("homeLayout", "ledger") ?: "ledger")
     private val _homeSmall = mutableStateOf(sp.getString("homeSmall", "clock") ?: "clock")
     private val _homeWide = mutableStateOf(sp.getString("homeWide", "notes") ?: "notes")
-    /** "ledger" (the list, like 1bit) or "cards". */
+    /** "ledger" (the list, like 1bit), "cards" or "simple" (the time and the list, nothing else). */
     val homeLayout: String get() = _homeLayout.value
     val homeSmall: String get() = _homeSmall.value
     val homeWide: String get() = _homeWide.value

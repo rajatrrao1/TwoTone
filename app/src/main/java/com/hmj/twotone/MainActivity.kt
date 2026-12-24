@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
     /** Next events for the home screen; null when calendar permission isn't given. */
     private val homeEvents = mutableStateOf<List<CalEvent>?>(null)
 
-    /** 0 = normal, 1 = full black frame, 2 = full white frame (clears E-ink ghosting). */
+    /** 0 = normal, 1 = the whole screen in ink for a moment (clears E-ink ghosting). */
     private val refreshPhase = mutableIntStateOf(0)
     private val phoneStatus = mutableStateOf(com.hmj.twotone.ui.PhoneStatus())
 
@@ -297,7 +297,8 @@ class MainActivity : ComponentActivity() {
                         while (Visible.on) { delay(Minute.untilNext()); updateStatus(); Minute.update(all = false) }
                     }
                     // Read here, so "at night" starts and ends on time.
-                    val hour = Minute.now.hour
+                    // Only the hour counts: without this the whole page would be worked out anew every minute.
+                    val hour by remember { androidx.compose.runtime.derivedStateOf { Minute.now.hour } }
                     val showCharging = chargingPageWanted(hour)
                     LaunchedEffect(showCharging) {
                         if (showCharging) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -340,14 +341,14 @@ class MainActivity : ComponentActivity() {
                         androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PageContent(stack.last()) }
                     }
 
-                    // Clean refresh: one black frame, one white frame, then the page again.
+                    // Clean refresh: one frame of ink, then the page again. What was left behind on the
+                    // paper is wiped, with one full-screen update fewer than going through white as well.
                     val phase = refreshPhase.intValue
                     if (phase != 0) {
-                        Box(Modifier.fillMaxSize().background(if (phase == 1) palette.ink else palette.paper))
+                        Box(Modifier.fillMaxSize().background(palette.ink))
                     }
                     LaunchedEffect(phase) {
-                        if (phase == 1) { delay(160); refreshPhase.intValue = 2 }
-                        else if (phase == 2) { delay(160); refreshPhase.intValue = 0 }
+                        if (phase != 0) { delay(160); refreshPhase.intValue = 0 }
                     }
                 }
             }
@@ -396,6 +397,17 @@ class MainActivity : ComponentActivity() {
                         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { notes.save(n.path, n.title, text) }
                     }
                 }
+            ) else if (prefs.homeLayout == "simple") com.hmj.twotone.ui.SimpleHome(
+                rows = homeRows(),
+                clockStyle = ClockStyle.of(prefs.clock),
+                battery = batteryLevel.intValue,
+                forecast = if (prefs.showWeather) forecast.value else null,
+                events = if (prefs.showCalendar) homeEvents.value else null,
+                onClockTap = { openSection(Section.CLOCK) },
+                onClockLongPress = { refreshPhase.intValue = 1 },
+                onCalendar = { openSection(Section.CALENDAR) },
+                onMusic = { openSection(Section.MUSIC) },
+                onSearch = { push(Page.Search) }
             ) else HomeScreen(
                 rows = homeRows(),
                 clockStyle = ClockStyle.of(prefs.clock),

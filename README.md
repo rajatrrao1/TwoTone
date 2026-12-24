@@ -8,6 +8,8 @@ Personal, non-commercial.
 - **Home:** clock (pixel, big type or cards) with the weather beside it; a "today" bar
   with the day from 07 to 23 and what's still to come; your list, a page at a time with
   dots; a now-playing bar (swipe it away to stop); battery and weather at the bottom.
+- **Home layouts** (Settings > home layout): "ledger" (as above), "cards", or "simple": the
+  time, one line about today and your list, with nothing that moves by itself.
 - **Own status bar** (optional): time in the middle, notifications on the left, chosen
   icons on the right. Tap the bell for your notifications, the rest for the status page.
 - **Sections**, each replaceable by any installed app (Settings > sections):

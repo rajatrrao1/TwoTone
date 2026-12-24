@@ -3,7 +3,7 @@ package com.hmj.twotone
 import androidx.compose.runtime.mutableIntStateOf
 
 /**
- * Counts page turns and asks for a clean refresh (one black frame, one white)
+ * Counts page turns and asks for a clean refresh (one frame of ink)
  * every so often, to wipe away E-ink ghosting.
  */
 object Ghosting {
