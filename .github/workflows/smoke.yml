@@ -134,7 +134,8 @@ jobs:
           if adb logcat -d | grep -A25 "FATAL EXCEPTION: main\|FATAL EXCEPTION"; then exit 1; fi
       - name: All random taps were delivered
         if: always()
-        run: grep -q "Events injected: 2000" /tmp/monkey.txt
+        run: |
+          grep -q "Events injected: 2000" /tmp/monkey.txt
   costs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
