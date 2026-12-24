@@ -362,7 +362,8 @@ private fun RecordingPlayer(uri: android.net.Uri) {
         player.setOnCompletionListener { playing = false; pos = 0L }
         onDispose { player.release() }
     }
-    LaunchedEffect(playing) { while (playing) { pos = player.currentPosition.toLong(); delay(1_000) } }
+    val visible = com.hmj.twotone.Visible.on
+    LaunchedEffect(playing, visible) { while (playing && visible) { pos = player.currentPosition.toLong(); delay(1_000) } }
     fun mmss(ms: Long) = "%d:%02d".format(ms / 60_000, (ms / 1000) % 60)
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         BoxButton(if (playing) "‖ pause" else "▸ play", Modifier.width(110.dp), solid = true) {
@@ -429,7 +430,8 @@ fun RecordScreen(store: NotesStore, onSaved: (String) -> Unit, onBack: () -> Uni
             try { fd?.close() } catch (e: Exception) { }
         }
     }
-    LaunchedEffect(started) { while (started > 0) { elapsed = System.currentTimeMillis() - started; delay(1_000) } }
+    val visible = com.hmj.twotone.Visible.on
+    LaunchedEffect(started, visible) { while (started > 0 && visible) { elapsed = System.currentTimeMillis() - started; delay(1_000) } }
 
     fun stopAndSave() {
         val r = recorder ?: return

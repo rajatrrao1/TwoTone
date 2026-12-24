@@ -331,14 +331,7 @@ fun PageHeader(title: String, onBack: (() -> Unit)?) {
 @Composable
 private fun HeaderClock() {
     val ctx = LocalContext.current
-    val tick = LocalResumeTick.current
-    var now by remember { mutableStateOf(java.time.LocalTime.now()) }
-    LaunchedEffect(tick, com.hmj.twotone.Visible.on) {
-        while (com.hmj.twotone.Visible.on) {
-            now = java.time.LocalTime.now()
-            kotlinx.coroutines.delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
-        }
-    }
+    val now = com.hmj.twotone.Minute.now
     val pattern = if (android.text.format.DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm"
     BasicText(now.format(java.time.format.DateTimeFormatter.ofPattern(pattern)), style = textStyle(16f, bold = true, fixed = true), maxLines = 1, softWrap = false)
 }

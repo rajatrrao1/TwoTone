@@ -305,6 +305,19 @@ object Music {
     // ---- keeping the library up to date --------------------------------------
 
     private var watching = false
+    /** The music on the phone changed while Two Tone wasn't on screen. */
+    private var libraryStale = false
+
+    /** Back on screen: read the library again if it changed meanwhile. */
+    fun catchUp() {
+        val ctx = appContext ?: return
+        if (!libraryStale) return
+        libraryStale = false
+        Thread {
+            val fresh = query(ctx)
+            handler.post { tracks = fresh }
+        }.start()
+    }
 
     /**
      * Android keeps a list of the music on the phone; whenever it changes (songs added, removed
@@ -314,7 +327,8 @@ object Music {
         if (watching) return
         watching = true
         val reload = Runnable {
-            Thread {
+            if (!com.hmj.twotone.Visible.on) libraryStale = true
+            else Thread {
                 val fresh = query(ctx)
                 handler.post { tracks = fresh }
             }.start()
@@ -400,21 +414,36 @@ object Music {
     private val saver = object : Runnable {
         override fun run() {
             appContext?.let { save(it) }
-            if (isPlaying) handler.postDelayed(this, 15_000L)
+            if (isPlaying) handler.postDelayed(this, SAVE_EVERY_MS)
         }
     }
 
-    /** Remembers the queue, the song and the position (on every pause, change and every 15 s). */
+    private const val SAVE_EVERY_MS = 30_000L
+
+    /** The queue as it was last written. */
+    private var savedQueue: List<Track>? = null
+
+    /** The song and the position have a small file of their own: Android rewrites a whole file for any change in it. */
+    private fun place(ctx: Context) = ctx.getSharedPreferences("twotone_music_place", Context.MODE_PRIVATE)
+
+    /** Remembers the queue, the song and the position (on every pause, change and every 30 s). */
     private fun save(ctx: Context) {
         val sp = ctx.getSharedPreferences("twotone_music", Context.MODE_PRIVATE)
         if (queue.isEmpty()) {
+            savedQueue = null
             sp.edit().remove("resumeQueue").remove("resumeIndex").remove("resumePos").apply()
+            place(ctx).edit().clear().apply()
             return
         }
-        sp.edit()
-            .putString("resumeQueue", queue.joinToString(",") { it.id.toString() })
-            .putInt("resumeIndex", index)
-            .putLong("resumePos", if (player != null) positionMs() else pendingSeek)
+        // The queue can be the whole library, so it is written only when it changed.
+        if (savedQueue !== queue) {
+            savedQueue = queue
+            sp.edit().putString("resumeQueue", queue.joinToString(",") { it.id.toString() })
+                .remove("resumeIndex").remove("resumePos").apply()
+        }
+        place(ctx).edit()
+            .putLong("track", current?.id ?: -1L)
+            .putLong("pos", if (player != null) positionMs() else pendingSeek)
             .apply()
     }
 
@@ -426,11 +455,13 @@ object Music {
         val byId = tracks.associateBy { it.id }
         val saved = ids.mapNotNull { byId[it] }
         if (saved.isEmpty()) return
-        val savedIndex = sp.getInt("resumeIndex", 0)
-        val savedTrackId = ids.getOrNull(savedIndex)
+        // Up to 1.27 the song and the position were kept beside the queue.
+        val old = sp.contains("resumeIndex")
+        val savedTrackId = if (old) ids.getOrNull(sp.getInt("resumeIndex", 0)) else place(ctx).getLong("track", -1L)
+        val savedPos = if (old) sp.getLong("resumePos", 0L) else place(ctx).getLong("pos", 0L)
         queue = saved
         index = saved.indexOfFirst { it.id == savedTrackId }.takeIf { it >= 0 } ?: 0
-        pendingSeek = if (saved.getOrNull(index)?.id == savedTrackId) sp.getLong("resumePos", 0L) else 0L
+        pendingSeek = if (saved.getOrNull(index)?.id == savedTrackId) savedPos else 0L
         isPlaying = false
     }
 
@@ -486,7 +517,7 @@ object Music {
         if (!requestFocus(ctx)) return
         p.start()
         isPlaying = true
-        handler.removeCallbacks(saver); handler.postDelayed(saver, 15_000L)
+        handler.removeCallbacks(saver); handler.postDelayed(saver, SAVE_EVERY_MS)
         MusicService.sync(ctx)
     }
 
@@ -549,7 +580,7 @@ object Music {
             mp.start()
             player = mp
             isPlaying = true
-            handler.removeCallbacks(saver); handler.postDelayed(saver, 15_000L)
+            handler.removeCallbacks(saver); handler.postDelayed(saver, SAVE_EVERY_MS)
             prepareNext(ctx)
         } catch (e: Exception) {
             isPlaying = false

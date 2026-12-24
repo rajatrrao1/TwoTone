@@ -72,16 +72,8 @@ fun HomeScreen(
     onSearch: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val tick = LocalResumeTick.current
 
-    // Redraw once a minute, on the minute; restart when the phone wakes.
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(tick, com.hmj.twotone.Visible.on) {
-        while (com.hmj.twotone.Visible.on) {
-            now = LocalDateTime.now()
-            delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
-        }
-    }
+    val now = com.hmj.twotone.Minute.now
 
     val is24h = DateFormat.is24HourFormat(context)
     val time = now.format(DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h:mm"))
@@ -268,7 +260,7 @@ private fun MiniPlayer(onOpen: () -> Unit) {
     val ink = LocalPalette.current.ink
     var pos by remember { mutableStateOf(0L) }
     LaunchedEffect(t, Music.isPlaying, com.hmj.twotone.Visible.on) {
-        while (true) { pos = Music.positionMs(); if (!Music.isPlaying || !com.hmj.twotone.Visible.on) break; delay(5_000) }
+        while (true) { pos = Music.positionMs(); if (!Music.isPlaying || !com.hmj.twotone.Visible.on) break; delay(15_000) }
     }
     Column {
         SolidRule(thickness = 3.dp)
@@ -310,7 +302,7 @@ private fun OtherMiniPlayer(m: com.hmj.twotone.media.OtherMedia) {
     val op = com.hmj.twotone.media.OtherPlayers
     var pos by remember(m.key) { mutableStateOf(op.positionNow(m)) }
     LaunchedEffect(m.key, m.playing, m.positionMs, com.hmj.twotone.Visible.on) {
-        while (true) { pos = op.positionNow(m); if (!m.playing || !com.hmj.twotone.Visible.on) break; delay(5_000) }
+        while (true) { pos = op.positionNow(m); if (!m.playing || !com.hmj.twotone.Visible.on) break; delay(15_000) }
     }
     Column {
         SolidRule(thickness = 3.dp)

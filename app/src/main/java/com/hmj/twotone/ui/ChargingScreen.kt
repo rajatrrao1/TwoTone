@@ -35,14 +35,8 @@ import java.util.Locale
 fun ChargingScreen(battery: Int, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val is24h = DateFormat.is24HourFormat(ctx)
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(com.hmj.twotone.Visible.on) {
-        AlarmStore.load(ctx)
-        while (com.hmj.twotone.Visible.on) {
-            now = LocalDateTime.now()
-            delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
-        }
-    }
+    val now = com.hmj.twotone.Minute.now
+    LaunchedEffect(Unit) { AlarmStore.load(ctx) }
     val next = AlarmStore.nextRingMs()
 
     PageColumn {

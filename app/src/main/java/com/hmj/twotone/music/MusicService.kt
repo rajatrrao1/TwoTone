@@ -196,6 +196,7 @@ class MusicService : Service() {
 
         /** Called by [Music] after every change. Starts the service when something is queued. */
         fun sync(context: Context) {
+            Listening.follow()
             val s = instance
             if (s != null) { s.refresh(); return }
             if (Music.current == null) return
@@ -207,6 +208,7 @@ class MusicService : Service() {
         }
 
         fun stop(context: Context) {
+            Listening.follow()
             instance?.refresh() ?: Unit
         }
     }

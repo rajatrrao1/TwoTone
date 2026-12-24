@@ -64,6 +64,7 @@ object OtherPlayers {
     fun start(ctx: Context) {
         appContext = ctx.applicationContext
         if (manager != null) { pick(currentSessions()); return }
+        catchingUp = true
         try {
             val m = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
             val me = ComponentName(ctx, NotificationReader::class.java)
@@ -73,6 +74,18 @@ object OtherPlayers {
         } catch (e: SecurityException) {
             // Notification access isn't on yet
         } catch (e: Exception) { }
+        catchingUp = false
+    }
+
+    /** True for the first look after [start]. */
+    private var catchingUp = false
+
+    /** Stops following while the launcher isn't on screen; [start] picks it up again. */
+    fun stop() {
+        try { manager?.removeOnActiveSessionsChangedListener(sessionsChanged) } catch (e: Exception) { }
+        manager = null
+        controller?.unregisterCallback(callback)
+        controller = null
     }
 
     private fun currentSessions(): List<MediaController> = try {
@@ -109,6 +122,12 @@ object OtherPlayers {
         val playing = st?.state == PlaybackState.STATE_PLAYING || st?.state == PlaybackState.STATE_BUFFERING
         val key = "${c.packageName}|$title|$artist"
         if (playing) lastPlayed[key] = System.currentTimeMillis()
+        else if (catchingUp && st?.state == PlaybackState.STATE_PAUSED && st.lastPositionUpdateTime > 0L) {
+            // Paused while the launcher was away: the player says when.
+            val pausedAt = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - st.lastPositionUpdateTime)
+            lastPlayed[key] = maxOf(lastPlayed[key] ?: 0L, pausedAt)
+        }
+        if (lastPlayed.size > 50) lastPlayed.entries.removeAll { System.currentTimeMillis() - it.value > 10 * 60_000L }
         // A swiped-away item stays hidden until the song changes or it starts again after a pause.
         if (hiddenKey != null && hiddenKey != key) hiddenKey = null
         if (key == hiddenKey && !playing) { now = null; return }

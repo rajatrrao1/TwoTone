@@ -127,16 +127,9 @@ fun CardsHome(
 ) {
     val ctx = LocalContext.current
     val tick = LocalResumeTick.current
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
     // Redraw on the minute only when a clock card shows the minutes; otherwise every five
     // minutes is plenty for the calendar (fewer E-ink refreshes, less battery).
-    val step = if (small == HomeWidget.CLOCK) 60_000L else 300_000L
-    LaunchedEffect(tick, com.hmj.twotone.Visible.on, step) {
-        while (com.hmj.twotone.Visible.on) {
-            now = LocalDateTime.now()
-            delay(step - System.currentTimeMillis() % step + 50L)
-        }
-    }
+    val now = if (small == HomeWidget.CLOCK) com.hmj.twotone.Minute.now else com.hmj.twotone.Minute.five
     LaunchedEffect(tick, small, wide) {
         if (small == HomeWidget.NOTES || wide == HomeWidget.NOTES) withContext(Dispatchers.IO) { try { reloadNotes() } catch (e: Exception) { } }
     }

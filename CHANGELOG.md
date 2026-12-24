@@ -1,5 +1,24 @@
 # Changes
 
+## 1.28
+Lighter on the battery, for KompaktOS 1.4 (nothing here needs 1.4).
+- One clock for everything: the time, status bar and calendar change together once a minute,
+  so the E-ink screen updates once instead of several times.
+- Coming back to home does less: the app list is read again only when an app was installed,
+  updated or removed, and the saved forecast only when the hour has changed.
+- Music Wheel is no longer started every time you come home. The two still hand each other
+  their playlist changes at once; Two Tone checks by itself every half hour and when music opens.
+- While Two Tone isn't on screen it no longer re-reads notifications, follows other players or
+  reloads the music library; it catches up when you come back.
+- Listening history no longer wakes the phone every five seconds: it counts when a song starts,
+  stops or changes, and every 30 seconds in between. Nothing runs while no music plays.
+- The queue is saved only when it changes; the place in the song every 30 seconds.
+- Progress bars move less often: every 15 seconds on home, every 5 on the music page.
+- Weather animation comes to rest after 30 seconds on E-ink. Open the page again to restart it.
+- Timer, stopwatch and voice note pages stop counting on screen when the screen is off (the
+  timer still rings, recordings go on).
+- A smaller app that starts faster (unused library code is left out).
+
 ## 1.27
 - Cards home: hold a button to move it, rename it (apps) or take it off home.
 - Cards home: pull the page down to search.

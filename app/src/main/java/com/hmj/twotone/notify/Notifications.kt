@@ -12,6 +12,7 @@ import android.service.notification.StatusBarNotification
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.hmj.twotone.Visible
 
 /** One notification, reduced to words. */
 data class Note(
@@ -37,6 +38,11 @@ object Notifications {
     var newest: Note? = null
         internal set
     internal val seen = HashSet<String>()
+    /** Something changed while the launcher wasn't on screen. */
+    internal var stale = false
+
+    /** Back on screen: read what came in meanwhile. */
+    fun catchUp() { if (stale) service?.reload() }
 
     /** Whether you've switched on Notification access for this app in Android settings. */
     fun hasAccess(ctx: Context): Boolean {
@@ -76,13 +82,29 @@ class NotificationReader : NotificationListenerService() {
         Notifications.service = this
         reload()
         // The same access lets the home bar follow what other apps are playing.
-        com.hmj.twotone.media.OtherPlayers.start(this)
+        if (Visible.on) com.hmj.twotone.media.OtherPlayers.start(this)
     }
-    override fun onListenerDisconnected() { Notifications.service = null; Notifications.list = emptyList() }
-    override fun onNotificationPosted(sbn: StatusBarNotification?) = reload()
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) = reload()
+    override fun onListenerDisconnected() { handler.removeCallbacks(reloadSoon); Notifications.service = null; Notifications.list = emptyList() }
+    override fun onNotificationPosted(sbn: StatusBarNotification?) = changed(sbn)
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) = changed(sbn)
 
-    private fun reload() {
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val reloadSoon = Runnable { if (Visible.on) reload() else Notifications.stale = true }
+
+    /**
+     * Reading every notification again is the costly part, so it waits until the launcher is on
+     * screen, takes a burst of them as one, and skips the ones that are never listed (a player
+     * or a download reports its progress many times a minute).
+     */
+    private fun changed(sbn: StatusBarNotification?) {
+        if (sbn != null && (sbn.packageName == packageName || sbn.isOngoing) && Notifications.list.none { it.key == sbn.key }) return
+        if (!Visible.on) { Notifications.stale = true; return }
+        handler.removeCallbacks(reloadSoon)
+        handler.postDelayed(reloadSoon, 150L)
+    }
+
+    internal fun reload() {
+        Notifications.stale = false
         val all = try { activeNotifications?.toList().orEmpty() } catch (e: Exception) { emptyList() }
         val pm = packageManager
         Notifications.list = all

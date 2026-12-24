@@ -10,7 +10,7 @@ import java.time.YearMonth
 
 /**
  * Keeps track of what you listen to, month by month, on this phone only (nothing leaves it).
- * Every few seconds while music plays, the time goes to that song, its day and its hour; a
+ * While music plays, and whenever it stops or changes, the time goes to that song, its day and its hour; a
  * song counts as played once you've listened to 30 seconds of it, as Spotify counts.
  *
  * One small file a month: files/listening/2026-12.json
@@ -24,11 +24,13 @@ import java.time.YearMonth
  * and with only one app installed it is simply that app's own file.
  */
 object Listening {
-    private const val TICK_MS = 5_000L
+    private const val TICK_MS = 30_000L
     private const val PLAY_AFTER_S = 30
 
     private var started = false
-    private var lastTick = 0L
+    /** The song being counted (null while nothing plays), and up to when it has been counted. */
+    private var counting: Track? = null
+    private var countedTo = 0L
     private var sessionId = -1L
     private var sessionSeconds = 0
     private var counted = false
@@ -41,8 +43,8 @@ object Listening {
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
-            tick()
-            handler.postDelayed(this, TICK_MS)
+            settle()
+            if (counting != null) handler.postDelayed(this, TICK_MS)
         }
     }
 
@@ -50,28 +52,42 @@ object Listening {
         if (started) return
         started = true
         appCtx = ctx.applicationContext
-        lastTick = System.currentTimeMillis()
-        handler.postDelayed(ticker, TICK_MS)
+        follow()
     }
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "listening").apply { mkdirs() }
     private fun file(ctx: Context, m: YearMonth) = File(dir(ctx), "$m.json")
 
-    private fun tick() {
-        val now = System.currentTimeMillis()
-        val gap = ((now - lastTick) / 1000L).toInt().coerceIn(0, 10)   // never count a long sleep
-        lastTick = now
-        val t = Music.current
-        if (!Music.isPlaying || t == null) {
-            if (dirty && now - lastSave > 10_000L) save()
-            return
-        }
+    /**
+     * Something started, stopped or changed: finish counting the song that was playing and carry
+     * on with the one that is. While nothing plays there is nothing to wake up for.
+     */
+    fun follow() {
+        if (!started) return
+        val t = if (Music.isPlaying) Music.current else null
+        if (t?.id == counting?.id) return
+        settle()
+        counting = t
+        countedTo = android.os.SystemClock.elapsedRealtime()
+        handler.removeCallbacks(ticker)
+        if (t == null) { if (dirty) save(); return }
         if (t.id != sessionId) { sessionId = t.id; sessionSeconds = 0; counted = false }
+        handler.postDelayed(ticker, TICK_MS)
+    }
+
+    /** Adds the time since the last count to the song being counted. */
+    private fun settle() {
+        val t = counting ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val gap = ((now - countedTo) / 1000L).toInt()
         if (gap <= 0) return
-        sessionSeconds += gap
-        add(t, gap, countPlay = !counted && sessionSeconds >= PLAY_AFTER_S)
-        if (sessionSeconds >= PLAY_AFTER_S) counted = true
-        if (now - lastSave > 60_000L) save()
+        countedTo += gap * 1000L
+        val seconds = gap.coerceAtMost((TICK_MS / 1000L).toInt() * 2)   // never count a long sleep
+        sessionSeconds += seconds
+        val played = !counted && sessionSeconds >= PLAY_AFTER_S
+        add(t, seconds, countPlay = played)
+        if (played) counted = true
+        if (System.currentTimeMillis() - lastSave > 60_000L) save()
     }
 
     @Synchronized

@@ -313,10 +313,11 @@ fun EinkScreen(prefs: Prefs, onKompakt: () -> Unit, onBack: () -> Unit) {
         ListRow("kompakt display settings", onPress = onKompakt)
         SectionBar("which kompakt mode")
         Hint(
-            "The screen modes belong to KompaktOS, so set them there: Display > Per-app e-ink modes > Two Tone. " +
+            "The screen modes belong to KompaktOS, so set them there: Display > Per-app e-ink modes > Two Tone " +
+                "(from 1.4 also in Kompakt Control, in Android's quick settings). " +
                 "Fast suits this launcher best, since it only uses black and white. " +
                 "Auto is a good choice if you read books in it. Text or Quality give cleaner pages but blink."
         )
-        Hint("Hold the clock on the home page for a clean refresh at any time.")
+        Hint("Hold the clock on the home page for a clean refresh at any time. KompaktOS has its own: hold the home button.")
     }
 }
