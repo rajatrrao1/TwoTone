@@ -157,8 +157,8 @@ private fun KohiScreenContent(onBack: () -> Unit, onUnlinked: () -> Unit) {
             taste = last?.taste.orEmpty(),
             strength = last?.strength.orEmpty(),
             counts = model?.let { Taste.counts(it.brews.take(10)) },
-            advice = last?.let { Advice.next(it) }.orEmpty(),
-            espresso = last?.method == Methods.ESPRESSO.name,
+            advice = last?.let { Advice.next(it, model) }.orEmpty(),
+            note = Taste.note(last),
             intro = if (last == null) "No brews yet." else "Where your last ${minOf(10, model?.brews?.size ?: 0)} brews landed; the latest is filled in.",
             onPick = null,
             onBack = { compassFor = null }
@@ -175,7 +175,7 @@ private fun KohiScreenContent(onBack: () -> Unit, onUnlinked: () -> Unit) {
         if (!bean.finished) actions.add { ListRow("+ log a brew with these", bold = true, trailing = "") { logFor = bean.id; logging = true } }
         if (model != null) {
             val last = model.brews.firstOrNull()
-            val next = last?.let { Advice.next(it) }.orEmpty()
+            val next = last?.let { Advice.next(it, model) }.orEmpty()
             actions.add {
                 ListRow("taste compass", trailing = if (model.brews.isEmpty()) "▸" else "${model.brews.size} brews ▸") { compassFor = bean.id }
             }
@@ -329,8 +329,8 @@ private fun LogBrewPage(beans: List<KohiBean>, past: List<DailyBrew>, startBeanI
         CompassPage(
             title = "how was it?",
             taste = cup.taste, strength = cup.strength, counts = null,
-            advice = Advice.next(cup.toBrew()),
-            espresso = cup.method == Methods.ESPRESSO.name,
+            advice = Advice.next(cup.toBrew(), bean?.model),
+            note = Taste.note(cup.toBrew()),
             intro = "Tap where this cup landed. The middle is the goal.",
             onPick = { t, s -> cup = cup.copy(taste = t, strength = s) },
             onBack = { tasting = false }
@@ -373,7 +373,7 @@ private fun LogBrewPage(beans: List<KohiBean>, past: List<DailyBrew>, startBeanI
     rows.add {
         ListRow("taste", trailing = bracket(Taste.describe(cup.taste, cup.strength).ifBlank { "compass ▸" })) { tasting = true }
     }
-    val advice = Advice.next(cup.toBrew())
+    val advice = Advice.next(cup.toBrew(), bean?.model)
     if (advice.isNotEmpty()) rows.add { TextRow("next time: " + advice.lowercase(), size = 15f) }
     rows.add { ListRow("rating", trailing = if (cup.rating == 0) "[none]" else "[" + "★".repeat(cup.rating) + "☆".repeat(5 - cup.rating) + "]") { cup = cup.copy(rating = (cup.rating + 1) % 6) } }
     rows.add { KohiField("note", cup.note) { cup = cup.copy(note = it) } }
@@ -432,7 +432,7 @@ private fun CompassPage(
     strength: String,
     counts: Array<IntArray>?,
     advice: String,
-    espresso: Boolean,
+    note: String,
     intro: String,
     onPick: ((String, String) -> Unit)?,
     onBack: () -> Unit
@@ -489,7 +489,7 @@ private fun CompassPage(
             }
         }
         if (advice.isNotEmpty()) Hint("next time: " + advice.lowercase())
-        Hint(if (espresso) Taste.ESPRESSO_NOTE.lowercase() else Taste.FOOTNOTE.lowercase())
+        Hint(note.lowercase())
     }
 }
 

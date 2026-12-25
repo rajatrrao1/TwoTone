@@ -12,7 +12,22 @@ public final class Advice {
     private Advice() {}
 
     public static String next(Brew b) {
-        if (b.method.equals(Methods.ESPRESSO.name)) return espresso(b);
+        return next(b, null);
+    }
+
+    /**
+     * The same, knowing which coffee it was (null when unknown): its roast, its roast date and
+     * the shots before this one say more about an espresso than the shot alone.
+     */
+    public static String next(Brew b, Bean bean) {
+        if (Methods.isSoup(b)) return soup(b, bean);
+        if (b.method.equals(Methods.ESPRESSO.name)) {
+            String s = espresso(b);
+            if (bean != null && "Light".equals(bean.roast) && b.taste.equals("Sour")) {
+                s += " Or try this light roast as a soup shot: coarser, faster and longer (Shot style: Soup).";
+            }
+            return s;
+        }
         StringBuilder out = new StringBuilder();
         switch (b.taste) {
             case "Sour": add(out, drawMore(b)); break;
@@ -59,6 +74,109 @@ public final class Advice {
         }
     }
 
+    // ---- soup shots --------------------------------------------------------------------------
+    // Espresso ground so coarse that the water runs through at nearly the pump's full flow, with
+    // hardly any pressure. The grind is found by timing: at the same coffee and yield, go coarser
+    // until the shot gets no faster, then finer until the time just starts to rise. Only then is
+    // the ratio adjusted to taste. 25-30 seconds is no goal here; the flow (g/s) says more.
+
+    private static final double SLOW_FLOW = 3;      // g/s; under this the puck is holding the water back
+    private static final double SAME_TIME = 1;      // seconds; less than this is no real difference
+    private static final double BIG_JUMP = 3;       // seconds; more than this overshot "just rises"
+    private static final int MIN_REST = 7;          // days after roasting
+
+    private static String soup(Brew b, Bean bean) {
+        boolean right = (b.taste.equals("Balanced") && (b.strength.isEmpty() || b.strength.equals("Just right")))
+                || (b.taste.isEmpty() && b.strength.equals("Just right"));
+        if (right) return "Tasted right: keep these settings.";
+        StringBuilder out = new StringBuilder();
+        Brew before = shotBefore(b, bean);
+        double flow = Methods.flow(b);
+        String grind = flow > 0 && flow < SLOW_FLOW
+                ? "Slow for a soup shot (" + Methods.number(flow) + " g/s): grind coarser, at the same yield."
+                : grindStep(b, before);
+        if (!grind.isEmpty()) add(out, grind);
+        else if (b.taste.isEmpty() && b.strength.isEmpty()) {
+            add(out, before == null
+                    ? "Find the grind first: go a step coarser at the same coffee and yield, and see if the shot gets faster."
+                    : "Now adjust the ratio to taste.");
+        } else add(out, soupTaste(b));
+        long rest = restedDays(b, bean);
+        if (rest >= 0 && rest < MIN_REST) {
+            add(out, "The beans were only " + rest + (rest == 1 ? " day" : " days") + " off roast: give them at least "
+                    + MIN_REST + ", longer for a light roast.");
+        }
+        return out.toString();
+    }
+
+    /** What the time says about the grind, against the soup shot before it; "" when it says nothing (more). */
+    private static String grindStep(Brew b, Brew before) {
+        if (before == null) return "";
+        Double now = seconds(b.time), then = seconds(before.time);
+        if (now == null || then == null) return "";
+        // Times only compare at the same coffee and yield.
+        if (Math.abs(Bean.firstNumber(b.dose) - Bean.firstNumber(before.dose)) > 0.5) return "";
+        if (Math.abs(Bean.firstNumber(b.water) - Bean.firstNumber(before.water)) > 2) return "";
+        int step = coarser(b.grind, before.grind);
+        double slower = now - then;
+        if (step > 0) {
+            return slower <= -SAME_TIME
+                    ? "Coarser made it faster: go another step coarser, at the same yield."
+                    : "Coarser made it no faster, so the pump is at full flow: go a little finer, until the time just starts to rise.";
+        }
+        if (step < 0) {
+            if (slower < SAME_TIME) return "Finer made it no slower: go another step finer, until the time just starts to rise.";
+            if (slower > BIG_JUMP) return "Finer slowed it a lot: go halfway back to the coarser setting.";
+        }
+        return "";      // the time just rose, or the grind stayed: the grind is found, taste decides
+    }
+
+    private static String soupTaste(Brew b) {
+        double r = ratio(b);
+        String longer = r >= 3.5 ? "use hotter water" : "pull a longer shot" + (r > 0 ? " (about 1:" + Methods.number(Math.min(3.5, r + 0.5)) + ")" : "");
+        String shorter = "pull a shorter shot" + (r > 0 ? " (about 1:" + Methods.number(Math.max(1, r - 0.5)) + ")" : "");
+        switch (b.taste + "|" + b.strength) {
+            case "Sour|Weak": return "Sour and thin: use a gram more coffee, or grind a touch finer as long as the time hardly rises.";
+            case "Sour|Strong": return "Sour and heavy: " + longer + ".";
+            case "Sour|Just right": case "Sour|": return "Sour: " + longer + ", at the same grind.";
+            case "Balanced|Strong": case "|Strong":
+                return r >= 3.5 ? "Heavy: use a gram less coffee." : "Heavy: " + longer + ".";
+            case "Balanced|Weak": case "|Weak": return "Thin: " + shorter + ". A soup shot is always lighter than a classic one.";
+            case "Bitter|Strong": return "Bitter and harsh: grind coarser, at the same ratio.";
+            case "Bitter|Weak": return "Bitter and hollow: " + shorter + ".";
+            default: return "Bitter: grind a little coarser, or " + shorter + ".";
+        }
+    }
+
+    /** The last soup shot of this coffee before b, or null. */
+    private static Brew shotBefore(Brew b, Bean bean) {
+        if (bean == null) return null;
+        Brew best = null;
+        for (Brew o : bean.brews) {
+            if (o.id.equals(b.id) || o.at >= b.at || !Methods.isSoup(o)) continue;
+            if (best == null || o.at > best.at) best = o;
+        }
+        return best;
+    }
+
+    /**
+     * 1 when grind a is coarser than b, -1 when finer, 0 when the same or not comparable. Both
+     * must be one number with the same words around it ("22 clicks"); higher counts as coarser.
+     */
+    private static int coarser(String a, String b) {
+        String number = "\\d+(?:[.,]\\d+)?";
+        String x = a.trim().toLowerCase(java.util.Locale.ROOT), y = b.trim().toLowerCase(java.util.Locale.ROOT);
+        String xw = x.replaceAll(number, "#").replace(" ", ""), yw = y.replaceAll(number, "#").replace(" ", "");
+        if (!xw.equals(yw) || xw.indexOf('#') < 0 || xw.indexOf('#') != xw.lastIndexOf('#')) return 0;
+        return Double.compare(Bean.firstNumber(x), Bean.firstNumber(y));
+    }
+
+    /** Days from roasting to this brew, or -1 without a roast date (or with one after the brew). */
+    private static long restedDays(Brew b, Bean bean) {
+        if (bean == null || bean.roasted <= 0) return -1;
+        return java.time.temporal.ChronoUnit.DAYS.between(Bean.date(bean.roasted), Bean.date(b.at));
+    }
+
     private static void add(StringBuilder out, String s) {
         if (s == null || s.isEmpty()) return;
         if (out.length() > 0) out.append(' ');
@@ -100,6 +218,7 @@ public final class Advice {
         Double s = seconds(b.time);
         if (s == null) return "";
         if (b.method.equals(Methods.ESPRESSO.name)) {
+            if (s <= 15) return "Ran fast: grind finer. If you meant it to run this fast, set Shot style to Soup.";
             if (s < 24) return "Ran fast: grind finer.";
             if (s > 32) return "Ran slow: grind coarser.";
             return "";

@@ -29,6 +29,16 @@ public final class Taste {
             + "point. Sour and bitter at once usually means the water ran unevenly through the puck: "
             + "spread and tamp more evenly before changing the grind.";
 
+    public static final String SOUP_NOTE = "Soup shot: find the grind by timing first, then set the ratio to "
+            + "taste. A longer shot is lighter and more extracted, a shorter one heavier. Sour and bitter at "
+            + "once usually means the grind is too fine: go coarser.";
+
+    /** The note under the compass for this brew. */
+    public static String note(Brew b) {
+        if (b != null && Methods.isSoup(b)) return SOUP_NOTE;
+        return b != null && b.method.equals(Methods.ESPRESSO.name) ? ESPRESSO_NOTE : FOOTNOTE;
+    }
+
     // Words you might use for a cup, and where they point. "" leaves that axis as it is.
     private static final String[][] LOOKUP = {
             // word, taste, strength

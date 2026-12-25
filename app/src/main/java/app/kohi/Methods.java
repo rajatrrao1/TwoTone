@@ -105,14 +105,39 @@ public final class Methods {
     public static final Method ESPRESSO = new Method("Espresso")
             .brewer("Machine", "e.g. Gaggia Classic")
             .temp("93")
-            .amounts("18", "In the cup (g)", "36", "1:1.5", "1:2", "1:2.5", "1:3")
+            .amounts("18", "In the cup (g)", "36", "1:1.5", "1:2", "1:2.5", "1:3", "1:3.5")
             .time("Shot time (s)", "28", " s")
+            .extra(choice("style", "Shot style", "Classic", "Soup"))
             .extra(number("preinfusion", "Preinfusion (s)", "5", " s"))
             .extra(number("pressure", "Pressure (bar)", "9", " bar"))
             .extra(text("basket", "Basket", "e.g. 18 g"))
             .extra(choice("drink", "Drink", "Straight", "Americano", "Cortado", "Flat white", "Cappuccino", "Latte"))
             .tip("A common start: 1:2 in about 25–30 s at 90–94 °C. A shorter ratio tastes "
                     + "heavier, a longer one lighter. Sour: grind finer. Bitter: grind coarser.");
+
+    /** What the form says instead of the espresso tip when the shot style is Soup. */
+    public static final String SOUP_TIP = "Coarse, fast and nearly without pressure; good for light roasts. "
+            + "Keep coffee and yield fixed, say 1:2. Preinfuse until the first drops (under 10 s), then let it "
+            + "run, and time from those drops. Grind coarser until it gets no faster, then finer until the time "
+            + "just starts to rise. Then set the ratio to taste, up to 1:3.5. Little crema and some spraying are normal.";
+
+    /** An espresso pulled as a soup shot: coarse and fast, not aiming for 25-30 seconds. */
+    public static boolean isSoup(Brew b) {
+        return b.method.equals(ESPRESSO.name) && "Soup".equals(b.extras.get("style"));
+    }
+
+    /** Grams a second into the cup, or 0 when the yield or the time is missing. */
+    public static double flow(Brew b) {
+        Double s = Advice.seconds(b.time);
+        double w = Bean.firstNumber(b.water);
+        return s != null && s > 0 && w > 0 ? w / s : 0;
+    }
+
+    /** "3.6 g/s" for a soup shot, else "". */
+    public static String flowLabel(Brew b) {
+        double f = isSoup(b) ? flow(b) : 0;
+        return f > 0 ? number(f) + " g/s" : "";
+    }
 
     public static final Method POUR_OVER = new Method("Pour-over")
             .brewer("Dripper", "e.g. V60 02", "V60", "Kalita", "Chemex", "Origami", "April")
