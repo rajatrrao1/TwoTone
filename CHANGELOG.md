@@ -3,7 +3,7 @@
 ## 1.28
 Lighter on the battery, for KompaktOS 1.4 (nothing here needs 1.4).
 - One clock for everything: the time, status bar and calendar change together once a minute,
-  so the E-ink screen updates once instead of several times.
+  so the E-ink screen has fewer separate updates.
 - Coming back to home does less: the app list is read again only when an app was installed,
   updated or removed, and the saved forecast only when the hour has changed.
 - Music Wheel is no longer started every time you come home. The two still hand each other
@@ -23,7 +23,7 @@ Lighter on the battery, for KompaktOS 1.4 (nothing here needs 1.4).
   full-screen update fewer.
 - New home layout "simple" (settings › home layout), after the plain look of inkOS: the time, one
   line with the date, battery, temperature and new notifications, your next event, and your
-  list. No lines, boxes or moving bars, so only the clock ever changes by itself.
+  list. No lines, boxes or moving bars, so little changes by itself but the clock.
 
 ## 1.27
 - Cards home: hold a button to move it, rename it (apps) or take it off home.
