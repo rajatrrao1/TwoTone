@@ -86,7 +86,11 @@ fun paletteFor(prefs: com.hmj.twotone.Prefs): Palette {
  * left out: the black-and-white "clean refresh" flash would only flicker on an LCD or OLED.
  */
 val isEInkDevice: Boolean by lazy {
-    val who = (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND + " " + android.os.Build.MODEL).lowercase()
+    // KompaktOS is a system of its own, so the phone's name may be in any of these.
+    val who = listOf(
+        android.os.Build.MANUFACTURER, android.os.Build.BRAND, android.os.Build.MODEL,
+        android.os.Build.DEVICE, android.os.Build.PRODUCT, android.os.Build.DISPLAY
+    ).joinToString(" ").lowercase()
     "mudita" in who || "kompakt" in who
 }
 val LocalTextScale = staticCompositionLocalOf { 1f }

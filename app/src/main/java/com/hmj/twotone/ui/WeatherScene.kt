@@ -250,27 +250,39 @@ private fun buildScene(symbol: String, isDay: Boolean, f: Int): Grid {
 
 /**
  * The scene, moving gently when [animate] is on (one frame a second, only while Two Tone is
- * on screen). [fromX]/[cols] show part of it, for a small card.
+ * on screen). On E-ink it comes to rest after [E_INK_FRAMES]: every frame there is a screen
+ * update, which costs far more than the drawing. Opening the page again starts it again. [fromX]/[cols] show part of it, for a small card.
  */
 @Composable
 fun WeatherScene(symbol: String, isDay: Boolean, height: Dp, animate: Boolean = WeatherMotion.on, fromX: Int = 0, cols: Int = W) {
     val ink = LocalPalette.current.ink
     var frame by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(animate, com.hmj.twotone.Visible.on) {
-        while (animate && com.hmj.twotone.Visible.on) { kotlinx.coroutines.delay(1_000); frame++ }
+        var left = if (isEInkDevice) E_INK_FRAMES else Int.MAX_VALUE
+        while (animate && com.hmj.twotone.Visible.on && left-- > 0) { kotlinx.coroutines.delay(1_000); frame++ }
     }
     val grid = remember(symbol, isDay, frame) { buildScene(symbol, isDay, frame) }
     Canvas(Modifier.fillMaxWidth().height(height)) {
         // Whole pixels only, centred, so every square is the same size on E-ink.
         val cell = kotlin.math.floor(minOf(size.width / cols, size.height / H))
         if (cell < 1f) return@Canvas
-        val left = (size.width - cell * cols) / 2f
-        val top = (size.height - cell * H) / 2f
-        for (y in 0 until H) for (x in 0 until cols) {
-            if (grid.cells[y * W + x + fromX]) drawRect(ink, Offset(left + x * cell, top + y * cell), Size(cell, cell))
+        val left = kotlin.math.floor((size.width - cell * cols) / 2f)
+        val top = kotlin.math.floor((size.height - cell * H) / 2f)
+        // Neighbouring squares in a row are drawn as one bar: the same picture in far fewer steps.
+        for (y in 0 until H) {
+            var x = 0
+            while (x < cols) {
+                if (!grid.cells[y * W + x + fromX]) { x++; continue }
+                val from = x
+                while (x < cols && grid.cells[y * W + x + fromX]) x++
+                drawRect(ink, Offset(left + from * cell, top + y * cell), Size((x - from) * cell, cell))
+            }
         }
     }
 }
+
+/** How many seconds the weather picture moves for on E-ink. */
+private const val E_INK_FRAMES = 30
 
 /** Whether weather pictures move (settings › weather animation). */
 object WeatherMotion { var on by androidx.compose.runtime.mutableStateOf(true) }

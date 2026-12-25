@@ -52,8 +52,9 @@ fun SettingsScreen(
             val i = list.indexOfFirst { it.id == prefs.theme }
             prefs.setTheme(list[(i + 1) % list.size].id)
         },
-        Setting("home layout", if (prefs.homeLayout == "cards") "cards" else "ledger") {
-            prefs.setHomeLayout(if (prefs.homeLayout == "cards") "ledger" else "cards")
+        Setting("home layout", prefs.homeLayout) {
+            val l = listOf("ledger", "cards", "simple")
+            prefs.setHomeLayout(l[(l.indexOf(prefs.homeLayout) + 1) % l.size])
         },
         *(if (prefs.homeLayout == "cards") arrayOf(
             Setting("small card", HomeWidget.of(prefs.homeSmall, HomeWidget.CLOCK).label) {

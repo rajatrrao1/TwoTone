@@ -80,17 +80,10 @@ fun ClockScreen(
 ) {
     val ctx = LocalContext.current
     val is24h = DateFormat.is24HourFormat(ctx)
-    val tick = LocalResumeTick.current
     LaunchedEffect(Unit) { AlarmStore.load(ctx) }
     AskForNotificationsOnce()
 
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(tick, com.hmj.twotone.Visible.on) {
-        while (com.hmj.twotone.Visible.on) {
-            now = LocalDateTime.now()
-            delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
-        }
-    }
+    val now = com.hmj.twotone.Minute.now
 
     val soundPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) {
@@ -287,8 +280,9 @@ fun TimerScreen(onBack: () -> Unit) {
     var seconds by rememberSaveable { mutableIntStateOf(0) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val running = AlarmStore.timerEndsAt > nowMs
-    LaunchedEffect(running) {
-        while (running) { nowMs = System.currentTimeMillis(); delay(1_000) }
+    val visible = com.hmj.twotone.Visible.on
+    LaunchedEffect(running, visible) {
+        while (running && visible) { nowMs = System.currentTimeMillis(); delay(1_000) }
     }
 
     PageColumn {
@@ -326,8 +320,9 @@ fun StopwatchScreen(onBack: () -> Unit) {
     var nowTick by remember { mutableLongStateOf(0L) }
     val running = Stopwatch.running
     // Tenths of a second would flicker an E-ink screen; whole seconds while running.
-    LaunchedEffect(running) {
-        while (running) { nowTick = Stopwatch.elapsed(); delay(1_000) }
+    val visible = com.hmj.twotone.Visible.on
+    LaunchedEffect(running, visible) {
+        while (running && visible) { nowTick = Stopwatch.elapsed(); delay(1_000) }
         nowTick = Stopwatch.elapsed()
     }
     val p = LocalPalette.current

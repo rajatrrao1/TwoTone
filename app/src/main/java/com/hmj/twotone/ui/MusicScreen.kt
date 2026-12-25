@@ -124,6 +124,9 @@ fun MusicScreen(onBack: () -> Unit, onSettings: () -> Unit, onStats: () -> Unit 
         MusicSettings.load(ctx)
         Playlists.load(ctx)
         Music.load(ctx)
+        // Changes made in the other app while Two Tone wasn't running to hear of them
+        val app = ctx.applicationContext
+        Thread { Playlists.sync(app) }.start()
         // Once every few hours, quietly have Android look for new or changed music files.
         val sp = ctx.getSharedPreferences("twotone_music", android.content.Context.MODE_PRIVATE)
         if (System.currentTimeMillis() - sp.getLong("lastLibraryScan", 0L) > 4 * 3_600_000L && !Music.scanning) {
@@ -715,12 +718,12 @@ private fun NowPlaying(scrubbing: Boolean = false, scrubPos: Long = 0L) {
     val t = Music.current
     val playing = Music.isPlaying
     var pos by remember { mutableLongStateOf(0L) }
-    // Every two seconds is enough for E-ink and saves battery.
+    // Every five seconds: each step is a screen update on E-ink.
     LaunchedEffect(t, playing, com.hmj.twotone.Visible.on) {
         while (com.hmj.twotone.Visible.on) {
             pos = Music.positionMs()
             if (!playing) break
-            delay(2_000)
+            delay(5_000)
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 6.dp)) {

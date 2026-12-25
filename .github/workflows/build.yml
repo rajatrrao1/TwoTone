@@ -1,9 +1,11 @@
 name: Build Two Tone
 
 # Runs every time files change on the main branch (and from the Actions tab by hand).
+# For a pull request it only builds: the app is attached to the run, and nothing is released.
 on:
   push:
     branches: [ main ]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -30,7 +32,15 @@ jobs:
       - name: Name the file
         run: cp app/build/outputs/apk/release/app-release.apk twotone.apk
 
+      - name: Attach it to the run (pull requests)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: twotone
+          path: twotone.apk
+
       - name: Publish it as a release
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}

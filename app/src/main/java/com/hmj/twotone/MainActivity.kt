@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
     /** Next events for the home screen; null when calendar permission isn't given. */
     private val homeEvents = mutableStateOf<List<CalEvent>?>(null)
 
-    /** 0 = normal, 1 = full black frame, 2 = full white frame (clears E-ink ghosting). */
+    /** 0 = normal, 1 = the whole screen in ink for a moment (clears E-ink ghosting). */
     private val refreshPhase = mutableIntStateOf(0)
     private val phoneStatus = mutableStateOf(com.hmj.twotone.ui.PhoneStatus())
 
@@ -223,19 +223,22 @@ class MainActivity : ComponentActivity() {
             val plugged = intent.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
             val now = plugged || status == android.os.BatteryManager.BATTERY_STATUS_CHARGING
             if (!now) chargingDismissed.value = false
-            charging.value = now
             val level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
             val scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
-            if (level >= 0 && scale > 0) batteryLevel.intValue = level * 100 / scale
+            val percent = if (level >= 0 && scale > 0) level * 100 / scale else batteryLevel.intValue
+            // Android also sends this for every change in temperature or voltage.
+            if (now == charging.value && percent == batteryLevel.intValue) return
+            charging.value = now
+            batteryLevel.intValue = percent
             updateStatus()
         }
     }
 
-    private fun chargingPageWanted(): Boolean {
+    private fun chargingPageWanted(hour: Int): Boolean {
         if (!charging.value || chargingDismissed.value || stack.last() != Page.Home) return false
         return when (prefs.chargingClock) {
             2 -> true
-            1 -> java.time.LocalTime.now().hour.let { it >= 21 || it < 7 }
+            1 -> hour >= 21 || hour < 7
             else -> false
         }
     }
@@ -261,6 +264,7 @@ class MainActivity : ComponentActivity() {
         }
         handleIntent(intent)
         loadCachedWeather()
+        getSystemService(android.content.pm.LauncherApps::class.java).registerCallback(appsCallback)
 
         setContent {
             val palette = com.hmj.twotone.ui.paletteFor(prefs)
@@ -288,16 +292,19 @@ class MainActivity : ComponentActivity() {
             ) {
                 Box(Modifier.fillMaxSize().background(palette.paper)) {
                     BackHandler { pop() }
-                    // Re-checked every minute so "at night" starts and ends on time.
-                    var minuteTick by androidx.compose.runtime.remember { mutableIntStateOf(0) }
-                    LaunchedEffect(com.hmj.twotone.Visible.on) { while (com.hmj.twotone.Visible.on) { delay(60_000L); minuteTick++ } }
-                    val showCharging = minuteTick >= 0 && chargingPageWanted()
+                    // The one beat everything on screen follows (see Minute).
+                    LaunchedEffect(Visible.on) {
+                        while (Visible.on) { delay(Minute.untilNext()); updateStatus(); Minute.update(all = false) }
+                    }
+                    // Read here, so "at night" starts and ends on time.
+                    // Only the hour counts: without this the whole page would be worked out anew every minute.
+                    val hour by remember { androidx.compose.runtime.derivedStateOf { Minute.now.hour } }
+                    val showCharging = chargingPageWanted(hour)
                     LaunchedEffect(showCharging) {
                         if (showCharging) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
                     LaunchedEffect(prefs.ownStatusBar) { applyStatusBar() }
-                    LaunchedEffect(com.hmj.twotone.Visible.on) { while (com.hmj.twotone.Visible.on) { updateStatus(); delay(30_000L) } }
                     // Clean refreshes asked for by page turns
                     com.hmj.twotone.Ghosting.everyTurns = if (!com.hmj.twotone.ui.isEInkDevice) 0 else when (prefs.refreshMode) { 2 -> 10; 3 -> 5; else -> 0 }
                     val ghostRequests = com.hmj.twotone.Ghosting.requests.intValue
@@ -334,14 +341,14 @@ class MainActivity : ComponentActivity() {
                         androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { PageContent(stack.last()) }
                     }
 
-                    // Clean refresh: one black frame, one white frame, then the page again.
+                    // Clean refresh: one frame of ink, then the page again. What was left behind on the
+                    // paper is wiped, with one full-screen update fewer than going through white as well.
                     val phase = refreshPhase.intValue
                     if (phase != 0) {
-                        Box(Modifier.fillMaxSize().background(if (phase == 1) palette.ink else palette.paper))
+                        Box(Modifier.fillMaxSize().background(palette.ink))
                     }
                     LaunchedEffect(phase) {
-                        if (phase == 1) { delay(160); refreshPhase.intValue = 2 }
-                        else if (phase == 2) { delay(160); refreshPhase.intValue = 0 }
+                        if (phase != 0) { delay(160); refreshPhase.intValue = 0 }
                     }
                 }
             }
@@ -390,6 +397,17 @@ class MainActivity : ComponentActivity() {
                         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { notes.save(n.path, n.title, text) }
                     }
                 }
+            ) else if (prefs.homeLayout == "simple") com.hmj.twotone.ui.SimpleHome(
+                rows = homeRows(),
+                clockStyle = ClockStyle.of(prefs.clock),
+                battery = batteryLevel.intValue,
+                forecast = if (prefs.showWeather) forecast.value else null,
+                events = if (prefs.showCalendar) homeEvents.value else null,
+                onClockTap = { openSection(Section.CLOCK) },
+                onClockLongPress = { refreshPhase.intValue = 1 },
+                onCalendar = { openSection(Section.CALENDAR) },
+                onMusic = { openSection(Section.MUSIC) },
+                onSearch = { push(Page.Search) }
             ) else HomeScreen(
                 rows = homeRows(),
                 clockStyle = ClockStyle.of(prefs.clock),
@@ -808,12 +826,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Minute.update(all = true)
         Visible.on = true
+        com.hmj.twotone.notify.Notifications.catchUp()
+        com.hmj.twotone.music.Music.catchUp()
         registerReceiver(batteryReceiver, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     }
 
     override fun onStop() {
         Visible.on = false
+        com.hmj.twotone.media.OtherPlayers.stop()
         try { unregisterReceiver(batteryReceiver) } catch (e: Exception) { }
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onStop()
@@ -822,25 +844,58 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumeTick.intValue++
-        // Take the other app's playlists if they're newer (Music Wheel ↔ Two Tone).
-        val appCtx = applicationContext
-        Thread {
-            com.hmj.twotone.music.Playlists.sync(appCtx)
-            com.hmj.twotone.music.Listening.sync(appCtx, force = false)
-        }.start()
+        Minute.update(all = true)
+        // Take the other app's playlists if they're newer (Music Wheel ↔ Two Tone). Each app also
+        // hands its changes over by itself, and asking starts the other app when KompaktOS has
+        // closed it, so this is only a check now and then.
+        val sinceBoot = android.os.SystemClock.elapsedRealtime()
+        if (partnerAskedAt == 0L || sinceBoot - partnerAskedAt > 30 * 60_000L) {
+            partnerAskedAt = sinceBoot
+            val appCtx = applicationContext
+            Thread {
+                com.hmj.twotone.music.Playlists.sync(appCtx)
+                com.hmj.twotone.music.Listening.sync(appCtx, force = false)
+            }.start()
+        }
         if (leftForAnotherApp && prefs.refreshMode >= 1) refreshPhase.intValue = 1
         applyStatusBar()
         updateStatus()
         leftForAnotherApp = false
+        if (appsChanged) reloadApps()
+        refreshWeather(force = false)
+        refreshHomeEvents()
+        com.hmj.twotone.media.OtherPlayers.start(this)
+        lifecycleScope.launch(Dispatchers.IO) { com.hmj.twotone.backup.Backup.dailyIfDue(this@MainActivity) }
+    }
+
+    /** When Music Wheel was last asked for its playlists (time since the phone started). */
+    private var partnerAskedAt = 0L
+
+    /** Whether apps were installed, updated or removed since the list was last read. */
+    private var appsChanged = true
+
+    /** Android says when an app comes, goes or changes, so the list isn't read again on every return home. */
+    private val appsCallback = object : android.content.pm.LauncherApps.Callback() {
+        private fun changed() { appsChanged = true; if (Visible.on) reloadApps() }
+        override fun onPackageAdded(packageName: String?, user: android.os.UserHandle?) = changed()
+        override fun onPackageRemoved(packageName: String?, user: android.os.UserHandle?) = changed()
+        override fun onPackageChanged(packageName: String?, user: android.os.UserHandle?) = changed()
+        override fun onPackagesAvailable(packageNames: Array<out String>?, user: android.os.UserHandle?, replacing: Boolean) = changed()
+        override fun onPackagesUnavailable(packageNames: Array<out String>?, user: android.os.UserHandle?, replacing: Boolean) = changed()
+    }
+
+    private fun reloadApps() {
+        appsChanged = false
         lifecycleScope.launch {
             val list = withContext(Dispatchers.IO) { loadApps(this@MainActivity) }
             apps.value = list
             setUpHomeList(list)
         }
-        refreshWeather(force = false)
-        refreshHomeEvents()
-        com.hmj.twotone.media.OtherPlayers.start(this)
-        lifecycleScope.launch(Dispatchers.IO) { com.hmj.twotone.backup.Backup.dailyIfDue(this@MainActivity) }
+    }
+
+    override fun onDestroy() {
+        getSystemService(android.content.pm.LauncherApps::class.java).unregisterCallback(appsCallback)
+        super.onDestroy()
     }
 
     /** Maps was taken out: free the space its map file (up to 850 MB) and cache used. */
@@ -998,7 +1053,14 @@ class MainActivity : ComponentActivity() {
 
     // ---- weather and calendar ----------------------------------------------
 
+    /** The hour the forecast on screen was read for: its list of hours starts there. */
+    private var weatherHour = -1L
+    private fun hourNow() = System.currentTimeMillis() / 3_600_000L
+
     private fun loadCachedWeather() {
+        // Already read, and nothing in it has moved on
+        if (forecast.value?.fetchedAt == prefs.weatherFetchedAt && weatherHour == hourNow()) return
+        weatherHour = hourNow()
         val raw = prefs.weatherRaw ?: return
         val place = prefs.place ?: return
         forecast.value = try { WeatherApi.parse(raw, place.name, prefs.weatherFetchedAt) } catch (e: Exception) { null }
@@ -1032,6 +1094,7 @@ class MainActivity : ComponentActivity() {
                 val raw = withContext(Dispatchers.IO) { WeatherApi.fetchForecast(where) }
                 val parsed = withContext(Dispatchers.Default) { WeatherApi.parse(raw, place.name, now) }
                 prefs.saveWeather(raw, now)
+                weatherHour = hourNow()
                 forecast.value = parsed
             } catch (e: Exception) {
                 weatherError.value = WeatherApi.explain(e)
