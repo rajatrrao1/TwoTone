@@ -1,5 +1,14 @@
 # Changes
 
+## 1.29
+- Coffee: espresso has a "shot style", classic or soup, as in the Coffee app. A soup shot is
+  coarse and fast with hardly any pressure, for lighter roasts. Its advice compares the shot with
+  the soup shot before it: grind coarser until it gets no faster, then finer until the time just
+  starts to rise, then set the ratio to taste. Install the newest Coffee first.
+- Coffee: a sour espresso that ran long is now told to grind coarser first, and to lower the
+  pressure if it can. A shot that tasted right suggests trying a quarter less coffee, ground much
+  coarser. TDS from a refractometer can be filled in. After Cameron et al. 2020.
+
 ## 1.28
 Lighter on the battery, for KompaktOS 1.4 (nothing here needs 1.4).
 - One clock for everything: the time, status bar and calendar change together once a minute,
