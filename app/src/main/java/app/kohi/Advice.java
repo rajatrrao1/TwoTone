@@ -20,13 +20,13 @@ public final class Advice {
      * the shots before this one say more about an espresso than the shot alone.
      */
     public static String next(Brew b, Bean bean) {
-        if (Methods.isSoup(b)) return soup(b, bean);
+        if (Methods.isSoup(b)) return soup(b, bean) + extraction(b);
         if (b.method.equals(Methods.ESPRESSO.name)) {
             String s = espresso(b);
             if (bean != null && "Light".equals(bean.roast) && b.taste.equals("Sour")) {
                 s += " Or try this light roast as a soup shot: coarser, faster and longer (Shot style: Soup).";
             }
-            return s;
+            return s + extraction(b);
         }
         StringBuilder out = new StringBuilder();
         switch (b.taste) {
@@ -53,8 +53,9 @@ public final class Advice {
         String longer = r > 0 ? " (about 1:" + Methods.number(r + 0.5) + ")" : "";
         String shorter = r > 0 ? " (about 1:" + Methods.number(Math.max(1, r - 0.5)) + ")" : "";
         if (t.equals("Sour") && secs != null && secs >= 32) {
-            return "Sour even though it ran long: grinding finer will not help. Pull a longer shot" + longer
-                    + ", or use hotter water.";
+            return "Sour even though it ran long: the puck is probably clogged and the water runs through it unevenly. "
+                    + "Grind coarser first, at the same yield. If it stays sour, pull a longer shot" + longer
+                    + " or use hotter water." + lowerPressure(b);
         }
         if (t.equals("Bitter") && secs != null && secs <= 22) {
             return "Bitter even though it ran fast: the water is likely finding a way through the puck. "
@@ -69,9 +70,39 @@ public final class Advice {
             case "Bitter|Strong": return "Bitter and harsh: grind coarser, at the same ratio.";
             case "Bitter|Just right": case "Bitter|": return "Bitter: grind a little coarser, or pull a slightly shorter shot.";
             case "Bitter|Weak": return "Bitter and hollow: pull a shorter shot" + shorter + ".";
-            case "Balanced|Just right": case "Balanced|": case "|Just right": return "Tasted right: keep these settings.";
+            case "Balanced|Just right": case "Balanced|": case "|Just right": return "Tasted right: keep these settings." + lessCoffee(b);
             default: return timing(b);
         }
+    }
+
+    // After Cameron et al. 2020, "Systematically Improving Espresso" (doi.org/10.1016/j.matt.2019.12.019):
+    // ground too fine, the puck clogs in places and extraction falls again; 6 bar clogged less than 9;
+    // and 15 g instead of 20 g for the same 40 g, ground much coarser, extracts as much in under 15 s.
+
+    private static final double LEAST_DOSE = 16;    // g; no suggestion to use less than this already is
+
+    /** The way to clog less without touching the grind, unless the pressure noted is already low. */
+    private static String lowerPressure(Brew b) {
+        double bar = Bean.firstNumber(b.extras.get("pressure"));
+        return bar > 0 && bar <= 7 ? "" : " If your machine allows it, about 6 bar clogs less than 9.";
+    }
+
+    /** For a shot that tasted right: the same yield from a quarter less coffee, or "" when that makes no sense. */
+    private static String lessCoffee(Brew b) {
+        double d = Bean.firstNumber(b.dose), w = Bean.firstNumber(b.water);
+        double less = Math.round(d * 0.75 * 2) / 2.0;       // to half a gram
+        if (d < LEAST_DOSE || w <= 0 || w / less > 3.5) return "";
+        return " To use less coffee, try " + Methods.number(less) + " g for the same " + Methods.number(w)
+                + " g, ground much coarser" + (Methods.isSoup(b) ? "" : " (Shot style: Soup)") + ": a lighter, faster shot.";
+    }
+
+    /** What a refractometer reading adds when the shot did not taste right; taste always decides. */
+    private static String extraction(Brew b) {
+        double e = Methods.extraction(b);
+        if (e <= 0 || b.taste.isEmpty() || b.taste.equals("Balanced")) return "";
+        if (e < 17) return " Extraction was " + Methods.number(e) + "%, which is low: 17–23% is usual.";
+        if (e > 23) return " Extraction was " + Methods.number(e) + "%, which is high: 17–23% is usual.";
+        return "";
     }
 
     // ---- soup shots --------------------------------------------------------------------------
@@ -80,7 +111,7 @@ public final class Advice {
     // until the shot gets no faster, then finer until the time just starts to rise. Only then is
     // the ratio adjusted to taste. 25-30 seconds is no goal here; the flow (g/s) says more.
 
-    private static final double SLOW_FLOW = 3;      // g/s; under this the puck is holding the water back
+    private static final double SLOW_FLOW = 2.5;      // g/s; under this the puck is holding the water back
     private static final double SAME_TIME = 1;      // seconds; less than this is no real difference
     private static final double BIG_JUMP = 3;       // seconds; more than this overshot "just rises"
     private static final int MIN_REST = 7;          // days after roasting
@@ -88,7 +119,7 @@ public final class Advice {
     private static String soup(Brew b, Bean bean) {
         boolean right = (b.taste.equals("Balanced") && (b.strength.isEmpty() || b.strength.equals("Just right")))
                 || (b.taste.isEmpty() && b.strength.equals("Just right"));
-        if (right) return "Tasted right: keep these settings.";
+        if (right) return "Tasted right: keep these settings." + lessCoffee(b);
         StringBuilder out = new StringBuilder();
         Brew before = shotBefore(b, bean);
         double flow = Methods.flow(b);

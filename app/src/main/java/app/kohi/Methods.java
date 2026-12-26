@@ -110,6 +110,7 @@ public final class Methods {
             .extra(choice("style", "Shot style", "Classic", "Soup"))
             .extra(number("preinfusion", "Preinfusion (s)", "5", " s"))
             .extra(number("pressure", "Pressure (bar)", "9", " bar"))
+            .extra(number("tds", "TDS, if measured (%)", "9", "%"))
             .extra(text("basket", "Basket", "e.g. 18 g"))
             .extra(choice("drink", "Drink", "Straight", "Americano", "Cortado", "Flat white", "Cappuccino", "Latte"))
             .tip("A common start: 1:2 in about 25–30 s at 90–94 °C. A shorter ratio tastes "
@@ -131,6 +132,12 @@ public final class Methods {
         Double s = Advice.seconds(b.time);
         double w = Bean.firstNumber(b.water);
         return s != null && s > 0 && w > 0 ? w / s : 0;
+    }
+
+    /** Extraction yield in percent, from a refractometer's TDS, or 0 when something is missing. */
+    public static double extraction(Brew b) {
+        double tds = Bean.firstNumber(b.extras.get("tds")), d = Bean.firstNumber(b.dose), w = Bean.firstNumber(b.water);
+        return tds > 0 && d > 0 && w > 0 ? tds * w / d : 0;
     }
 
     /** "3.6 g/s" for a soup shot, else "". */
